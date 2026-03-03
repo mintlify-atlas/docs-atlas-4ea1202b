@@ -1,0 +1,161 @@
+{
+  "projectType": "sdk-library",
+  "projectName": "Auto-Skill",
+  "projectDescription": "Automatically learn from your workflows and turn them into intelligent, context-aware skills for AI coding agents",
+  "theme": "aspen",
+  "primaryColor": "#6366f1",
+  "lightColor": "#818cf8",
+  "darkColor": "#4f46e5",
+  "navigation": {
+    "tabs": [
+      {
+        "tab": "Documentation",
+        "groups": [
+          {
+            "group": "Get Started",
+            "pages": [
+              "introduction",
+              "installation",
+              "quickstart",
+              "core-concepts"
+            ]
+          },
+          {
+            "group": "Core Modules",
+            "pages": [
+              "core/pattern-detection",
+              "core/skill-generation",
+              "core/session-analysis",
+              "core/event-store",
+              "core/design-patterns"
+            ]
+          },
+          {
+            "group": "Features",
+            "pages": [
+              "features/proactive-discovery",
+              "features/external-skills",
+              "features/multi-agent-support",
+              "features/skill-graduation",
+              "features/telemetry",
+              "features/lock-file"
+            ]
+          },
+          {
+            "group": "CLI Reference",
+            "pages": [
+              "cli/overview",
+              "cli/init",
+              "cli/discover",
+              "cli/agents",
+              "cli/lock",
+              "cli/graduate",
+              "cli/telemetry"
+            ]
+          },
+          {
+            "group": "Guides",
+            "pages": [
+              "guides/integration",
+              "guides/custom-patterns",
+              "guides/skill-providers",
+              "guides/mental-model",
+              "guides/configuration"
+            ]
+          }
+        ]
+      },
+      {
+        "tab": "API Reference",
+        "groups": [
+          {
+            "group": "Core API",
+            "pages": [
+              "api/pattern-detector",
+              "api/skill-generator",
+              "api/event-store",
+              "api/session-analyzer",
+              "api/design-pattern-detector"
+            ]
+          },
+          {
+            "group": "Discovery & Recommendations",
+            "pages": [
+              "api/external-skill-loader",
+              "api/proactive-discovery",
+              "api/skill-recommendation-engine",
+              "api/unified-suggester"
+            ]
+          },
+          {
+            "group": "Management",
+            "pages": [
+              "api/graduation-manager",
+              "api/skill-tracker",
+              "api/lock-file",
+              "api/agent-registry"
+            ]
+          },
+          {
+            "group": "Providers",
+            "pages": [
+              "api/providers/overview",
+              "api/providers/local",
+              "api/providers/wellknown"
+            ]
+          },
+          {
+            "group": "Utilities",
+            "pages": [
+              "api/config",
+              "api/telemetry",
+              "api/mental-analyzer",
+              "api/path-security",
+              "api/spec-validator"
+            ]
+          },
+          {
+            "group": "Types",
+            "pages": [
+              "api/types"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "keyFeatures": [
+    "Proactive skill discovery from 27,000+ community skills",
+    "Automatic pattern detection from workflow observation",
+    "Multi-agent support with cross-agent skill sharing",
+    "Session analysis with 18 design pattern recognition",
+    "Skill graduation and confidence evolution",
+    "External skill integration via Skills.sh and well-known endpoints",
+    "Anonymous telemetry for effectiveness tracking",
+    "Lock file with SHA-256 integrity verification"
+  ],
+  "publicApiSurface": [
+    "createPatternDetector",
+    "createSkillGenerator",
+    "createEventStore",
+    "createSessionAnalyzer",
+    "createDesignPatternDetector",
+    "createExternalSkillLoader",
+    "createProactiveDiscovery",
+    "createSkillRecommendationEngine",
+    "createGraduationManager",
+    "createSkillTracker",
+    "createAgentRegistry",
+    "createLockFile",
+    "createTelemetryCollector",
+    "createMentalAnalyzer",
+    "createUnifiedSuggester",
+    "createProviderManager",
+    "createLocalProvider",
+    "createWellKnownProvider",
+    "createCli",
+    "startMcpServer",
+    "createMcpHttpServer",
+    "startWebServer"
+  ]
+}
