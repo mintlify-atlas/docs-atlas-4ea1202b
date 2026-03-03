@@ -1,0 +1,204 @@
+---
+title: Installation
+description: Install Auto-Skill SDK and CLI in your development environment
+---
+
+Auto-Skill can be installed as both an SDK library (for programmatic use) and a CLI tool (for command-line workflows).
+
+## Requirements
+
+<Info>
+  **Node.js 18 or higher** is required to run Auto-Skill.
+</Info>
+
+Check your Node.js version:
+
+```bash
+node --version
+```
+
+If you need to upgrade, visit [nodejs.org](https://nodejs.org/) or use a version manager like [nvm](https://github.com/nvm-sh/nvm).
+
+## Install as SDK
+
+Install Auto-Skill as a dependency in your project:
+
+<CodeGroup>
+```bash npm
+npm install @matrixy/auto-skill
+```
+
+```bash yarn
+yarn add @matrixy/auto-skill
+```
+
+```bash pnpm
+pnpm add @matrixy/auto-skill
+```
+</CodeGroup>
+
+Then import the SDK in your TypeScript or JavaScript code:
+
+```typescript
+import {
+  createExternalSkillLoader,
+  createProactiveDiscovery,
+  createSkillRecommendationEngine,
+} from '@matrixy/auto-skill';
+```
+
+## Install as CLI
+
+For command-line workflows, install Auto-Skill globally:
+
+<CodeGroup>
+```bash npm
+npm install -g @matrixy/auto-skill
+```
+
+```bash yarn
+yarn global add @matrixy/auto-skill
+```
+
+```bash pnpm
+pnpm add -g @matrixy/auto-skill
+```
+</CodeGroup>
+
+Verify the installation:
+
+```bash
+auto-skill version
+```
+
+## Install as Agent Skill
+
+For AI coding agents that support the Skills CLI, install Auto-Skill as a plugin skill:
+
+```bash
+npx skills add MaTriXy/auto-skill
+```
+
+This method installs Auto-Skill directly into your agent's skills directory, enabling automatic workflow observation and pattern detection.
+
+<Note>
+  This is the **recommended installation method** for Claude Code, Cursor, Codex, Aider, and Windsurf users. The skill automatically hooks into your agent's tool execution flow.
+</Note>
+
+## Initialize Configuration
+
+After installation, initialize Auto-Skill's configuration and directories:
+
+```bash
+auto-skill init
+```
+
+This creates:
+- Configuration file at `~/.claude/auto-skill/config.yaml`
+- Event database at `~/.claude/auto-skill/events.db`
+- Skills output directory at `~/.claude/skills/auto/`
+- Lock file at `~/.claude/auto-skill-lock.json`
+
+## Optional: GitHub Token
+
+For higher rate limits when searching community skills on Skills.sh (powered by GitHub), set a GitHub token:
+
+```bash
+export GITHUB_TOKEN=ghp_your_token_here
+```
+
+Auto-Skill works without a token, but you may encounter rate limiting with heavy usage.
+
+<Tip>
+  Create a GitHub personal access token with `public_repo` scope at [github.com/settings/tokens](https://github.com/settings/tokens).
+</Tip>
+
+## Verify Installation
+
+Check that Auto-Skill is working correctly:
+
+<Steps>
+  <Step title="Check CLI availability">
+    ```bash
+    auto-skill --help
+    ```
+    
+    You should see a list of available commands.
+  </Step>
+  
+  <Step title="View configuration">
+    ```bash
+    auto-skill lock status
+    ```
+    
+    This displays the lock file status and skill integrity information.
+  </Step>
+  
+  <Step title="Test SDK import">
+    Create a test file:
+    
+    ```typescript test.ts
+    import { createExternalSkillLoader } from '@matrixy/auto-skill';
+    
+    const loader = createExternalSkillLoader();
+    console.log('Auto-Skill SDK loaded successfully!');
+    ```
+    
+    Run it:
+    
+    ```bash
+    npx tsx test.ts
+    ```
+  </Step>
+</Steps>
+
+## Supported Package Managers
+
+Auto-Skill works with all major Node.js package managers:
+
+| Package Manager | Install Command | Global Install |
+|----------------|----------------|----------------|
+| npm | `npm install @matrixy/auto-skill` | `npm install -g @matrixy/auto-skill` |
+| yarn | `yarn add @matrixy/auto-skill` | `yarn global add @matrixy/auto-skill` |
+| pnpm | `pnpm add @matrixy/auto-skill` | `pnpm add -g @matrixy/auto-skill` |
+| bun | `bun add @matrixy/auto-skill` | `bun add -g @matrixy/auto-skill` |
+
+## Dependencies
+
+Auto-Skill has minimal dependencies:
+
+- **better-sqlite3**: Local database for event storage
+- **commander**: CLI framework
+- **hono**: Web server framework
+- **yaml**: Configuration file parsing
+
+Optional dependencies:
+- **sqlite-vec**: Vector search capabilities (automatically used if available)
+
+## Disable Telemetry
+
+Auto-Skill collects anonymous usage metrics by default. To disable telemetry:
+
+```bash
+export AUTO_SKILL_NO_TELEMETRY=1
+# or
+export DO_NOT_TRACK=1
+```
+
+Telemetry is automatically disabled in CI environments.
+
+<Warning>
+  Telemetry helps improve Auto-Skill but is opt-out. No PII, search queries, file paths, or session data is collected. See [source code](https://github.com/MaTriXy/auto-skill/blob/main/src/core/telemetry.ts) for details.
+</Warning>
+
+## Next Steps
+
+<CardGroup cols={2}>
+  <Card title="Quick Start" icon="rocket" href="/quickstart">
+    Build your first Auto-Skill integration
+  </Card>
+  
+  <Card title="Core Concepts" icon="book" href="/core-concepts">
+    Understand the architecture
+  </Card>
+</CardGroup>

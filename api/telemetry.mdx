@@ -1,0 +1,357 @@
+---
+title: Telemetry
+description: Privacy-first skill usage tracking and effectiveness analysis
+---
+
+# Telemetry API
+
+The Telemetry module tracks skill usage metrics for effectiveness analysis while respecting user privacy. It records per-skill usage events with timing, outcome, and agent context in a local SQLite database.
+
+## Privacy Principles
+
+- **No PII collected** - No usernames, IPs, file paths, or identifying data
+- **No content capture** - No search queries, file contents, or user input
+- **Aggregate only** - Counts, timing, scores (not specific values)
+- **Fire-and-forget** - Never blocks, silent failures
+- **Transparent opt-out** - Environment variables: `AUTO_SKILL_NO_TELEMETRY=1` or `DO_NOT_TRACK=1`
+- **CI-aware** - Automatically disabled in CI environments
+
+## Functions
+
+### createTelemetryCollector
+
+Create a telemetry collector instance.
+
+Records per-skill usage events in a local SQLite database and provides aggregation queries for effectiveness analysis.
+
+```typescript
+function createTelemetryCollector(dbPath?: string): {
+  recordEvent(params: {
+    skillId: string;
+    skillName: string;
+    sessionId: string;
+    outcome: string;
+    agentId?: string;
+    durationMs?: number;
+  }): TelemetryEvent;
+
+  getEffectivenessReport(skillName?: string): EffectivenessReport[];
+  getEvents(skillName?: string, limit?: number): TelemetryEvent[];
+}
+```
+
+<ParamField path="dbPath" type="string" optional>
+  Path to the SQLite database file. Defaults to `~/.claude/auto-skill/telemetry.db`
+</ParamField>
+
+**Returns:** Object with event recording and reporting methods
+
+#### Example
+
+```typescript
+import { createTelemetryCollector } from "auto-skill/core/telemetry";
+
+const telemetry = createTelemetryCollector();
+
+// Record a skill usage event
+const event = telemetry.recordEvent({
+  skillId: "skill-123",
+  skillName: "debug-test-failure",
+  sessionId: "session-abc",
+  outcome: "success",
+  agentId: "claude-code",
+  durationMs: 1250
+});
+
+// Get effectiveness reports
+const reports = telemetry.getEffectivenessReport();
+for (const report of reports) {
+  console.log(`${report.skillName}: ${report.successRate * 100}% success rate`);
+}
+
+// Get recent events for a specific skill
+const events = telemetry.getEvents("debug-test-failure", 10);
+```
+
+### isTelemetryDisabled
+
+Check if anonymous telemetry is disabled.
+
+Telemetry is disabled when:
+- `AUTO_SKILL_NO_TELEMETRY` environment variable is set
+- `DO_NOT_TRACK` environment variable is set (universal standard)
+- Any CI environment variable is detected (`CI`, `GITHUB_ACTIONS`, `GITLAB_CI`, etc.)
+
+```typescript
+function isTelemetryDisabled(): boolean
+```
+
+**Returns:** `boolean` - True if telemetry should be suppressed
+
+#### Example
+
+```typescript
+import { isTelemetryDisabled } from "auto-skill/core/telemetry";
+
+if (!isTelemetryDisabled()) {
+  console.log("Telemetry is enabled");
+} else {
+  console.log("Telemetry is disabled (respecting user preference)");
+}
+```
+
+### track
+
+Fire-and-forget anonymous telemetry beacon.
+
+Sends a lightweight GET request to the telemetry endpoint with aggregate data only (no PII). The request is non-blocking and failures are silently ignored.
+
+```typescript
+function track(
+  event: string,
+  data?: Record<string, string | number>
+): void
+```
+
+<ParamField path="event" type="string" required>
+  Event name (e.g., "skill_used", "skill_generated")
+</ParamField>
+
+<ParamField path="data" type="Record<string, string | number>" optional>
+  Optional aggregate data (counts, timing, scores - never PII)
+</ParamField>
+
+#### Example
+
+```typescript
+import { track } from "auto-skill/core/telemetry";
+
+// Track skill generation
+track("skill_generated", {
+  confidence: 0.85,
+  pattern_length: 5
+});
+
+// Track skill usage
+track("skill_used", {
+  outcome: "success",
+  agent: "cursor",
+  ms: 1500
+});
+```
+
+## Methods
+
+The object returned by `createTelemetryCollector` has the following methods:
+
+### recordEvent
+
+Record a skill usage telemetry event.
+
+Persists the event to SQLite and fires an anonymous telemetry beacon with aggregate data (outcome, agent, duration).
+
+```typescript
+function recordEvent(params: {
+  skillId: string;
+  skillName: string;
+  sessionId: string;
+  outcome: string;
+  agentId?: string;
+  durationMs?: number;
+}): TelemetryEvent
+```
+
+<ParamField path="skillId" type="string" required>
+  Unique identifier for the skill
+</ParamField>
+
+<ParamField path="skillName" type="string" required>
+  Human-readable skill name
+</ParamField>
+
+<ParamField path="sessionId" type="string" required>
+  Session identifier for grouping related events
+</ParamField>
+
+<ParamField path="outcome" type="string" required>
+  Event outcome: "success", "failure", "partial", or "skipped"
+</ParamField>
+
+<ParamField path="agentId" type="string" optional>
+  Coding agent identifier (e.g., "claude-code", "cursor")
+</ParamField>
+
+<ParamField path="durationMs" type="number" optional>
+  Duration in milliseconds
+</ParamField>
+
+**Returns:** `TelemetryEvent` - The recorded event with generated ID and timestamp
+
+### getEffectivenessReport
+
+Get effectiveness reports for skills.
+
+Aggregates usage events by skill name, computing success rates, average durations, and unique agent lists.
+
+```typescript
+function getEffectivenessReport(
+  skillName?: string
+): EffectivenessReport[]
+```
+
+<ParamField path="skillName" type="string" optional>
+  Optional filter to a specific skill. If omitted, returns reports for all skills.
+</ParamField>
+
+**Returns:** `EffectivenessReport[]` - Array of effectiveness reports, sorted by total uses descending
+
+### getEvents
+
+Get raw telemetry events.
+
+```typescript
+function getEvents(
+  skillName?: string,
+  limit?: number
+): TelemetryEvent[]
+```
+
+<ParamField path="skillName" type="string" optional>
+  Optional filter to a specific skill
+</ParamField>
+
+<ParamField path="limit" type="number" default={100}>
+  Maximum number of events to return
+</ParamField>
+
+**Returns:** `TelemetryEvent[]` - Array of events, newest first
+
+## Types
+
+### TelemetryEvent
+
+A single skill usage telemetry event.
+
+```typescript
+interface TelemetryEvent {
+  id: string;
+  skillId: string;
+  skillName: string;
+  sessionId: string;
+  agentId: string;
+  durationMs: number | null;
+  outcome: string; // "success" | "failure" | "partial" | "skipped"
+  timestamp: string; // ISO-8601
+}
+```
+
+<ParamField path="id" type="string" required>
+  ULID event identifier
+</ParamField>
+
+<ParamField path="skillId" type="string" required>
+  Skill identifier
+</ParamField>
+
+<ParamField path="skillName" type="string" required>
+  Human-readable skill name
+</ParamField>
+
+<ParamField path="sessionId" type="string" required>
+  Session identifier
+</ParamField>
+
+<ParamField path="agentId" type="string" required>
+  Agent identifier (defaults to "unknown")
+</ParamField>
+
+<ParamField path="durationMs" type="number | null" required>
+  Duration in milliseconds (null if not recorded)
+</ParamField>
+
+<ParamField path="outcome" type="string" required>
+  Event outcome: "success", "failure", "partial", or "skipped"
+</ParamField>
+
+<ParamField path="timestamp" type="string" required>
+  ISO-8601 timestamp
+</ParamField>
+
+### EffectivenessReport
+
+Aggregated effectiveness data for a skill.
+
+```typescript
+interface EffectivenessReport {
+  skillName: string;
+  totalUses: number;
+  successCount: number;
+  failureCount: number;
+  successRate: number;
+  avgDurationMs: number | null;
+  agentsUsed: string[];
+  lastUsed: string; // ISO-8601
+}
+```
+
+<ParamField path="skillName" type="string" required>
+  Skill name
+</ParamField>
+
+<ParamField path="totalUses" type="number" required>
+  Total number of times the skill was used
+</ParamField>
+
+<ParamField path="successCount" type="number" required>
+  Number of successful uses
+</ParamField>
+
+<ParamField path="failureCount" type="number" required>
+  Number of failed uses
+</ParamField>
+
+<ParamField path="successRate" type="number" required>
+  Success rate (0.0-1.0), rounded to 3 decimal places
+</ParamField>
+
+<ParamField path="avgDurationMs" type="number | null" required>
+  Average duration in milliseconds (null if no durations recorded)
+</ParamField>
+
+<ParamField path="agentsUsed" type="string[]" required>
+  List of unique agent IDs that used this skill
+</ParamField>
+
+<ParamField path="lastUsed" type="string" required>
+  ISO-8601 timestamp of most recent use
+</ParamField>
+
+## Environment Variables
+
+Telemetry respects the following environment variables:
+
+| Variable | Effect |
+|----------|--------|
+| `AUTO_SKILL_NO_TELEMETRY` | Disables all telemetry when set to any value |
+| `DO_NOT_TRACK` | Universal opt-out standard, disables telemetry when set |
+| `CI`, `GITHUB_ACTIONS`, `GITLAB_CI`, etc. | Automatically disables telemetry in CI environments |
+
+## Database Schema
+
+Telemetry events are stored in SQLite with the following schema:
+
+```sql
+CREATE TABLE skill_telemetry (
+  id TEXT PRIMARY KEY,
+  skill_id TEXT NOT NULL,
+  skill_name TEXT NOT NULL,
+  session_id TEXT NOT NULL,
+  agent_id TEXT NOT NULL DEFAULT 'unknown',
+  duration_ms INTEGER,
+  outcome TEXT NOT NULL,
+  timestamp TEXT NOT NULL
+);
+
+CREATE INDEX idx_telemetry_skill ON skill_telemetry(skill_id);
+CREATE INDEX idx_telemetry_timestamp ON skill_telemetry(timestamp);
+```

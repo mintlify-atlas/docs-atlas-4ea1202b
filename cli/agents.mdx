@@ -1,0 +1,318 @@
+---
+title: auto-skill agents
+description: List and detect installed coding agents
+---
+
+# auto-skill agents
+
+Manage and inspect AI coding agent configurations. Auto-Skill supports 10 coding agents with cross-agent skill sharing via symlinks.
+
+## Usage
+
+```bash
+auto-skill agents [action] [options]
+```
+
+## Actions
+
+<ParamField path="list" type="action" default="true">
+  Show all known agents and their installation status
+</ParamField>
+
+<ParamField path="detect" type="action">
+  Show only agents that are currently installed on this system
+</ParamField>
+
+## Options
+
+<ParamField path="--json" type="boolean" default="false">
+  Output results in JSON format
+</ParamField>
+
+## Supported Agents
+
+Auto-Skill supports these 10 AI coding agents:
+
+<CardGroup cols={2}>
+  <Card title="Claude Code" icon="terminal">
+    Anthropic's CLI for Claude
+    
+    **Skill Directory:** `~/.claude/skills`
+  </Card>
+  
+  <Card title="OpenCode" icon="code">
+    Open-source coding agent
+    
+    **Skill Directory:** `~/.opencode/skills`
+  </Card>
+  
+  <Card title="Cursor" icon="mouse-pointer">
+    AI-first code editor
+    
+    **Skill Directory:** `~/.cursor/skills`
+  </Card>
+  
+  <Card title="Continue" icon="play">
+    Continue.dev IDE extension
+    
+    **Skill Directory:** `~/.continue/skills`
+  </Card>
+  
+  <Card title="Windsurf" icon="wind">
+    Codeium's AI IDE
+    
+    **Skill Directory:** `~/.windsurf/skills`
+  </Card>
+  
+  <Card title="Aider" icon="users">
+    AI pair programming tool
+    
+    **Skill Directory:** `~/.aider/skills`
+  </Card>
+  
+  <Card title="Cline" icon="robot">
+    AI coding agent for VS Code
+    
+    **Skill Directory:** `~/.cline/skills`
+  </Card>
+  
+  <Card title="Codex CLI" icon="terminal">
+    OpenAI's Codex CLI agent
+    
+    **Skill Directory:** `~/.codex/skills`
+  </Card>
+  
+  <Card title="Amp" icon="bolt">
+    Sourcegraph's AI coding agent
+    
+    **Skill Directory:** `~/.amp/skills`
+  </Card>
+  
+  <Card title="GitHub Copilot" icon="github">
+    GitHub's AI coding assistant
+    
+    **Skill Directory:** `~/.copilot/skills`
+  </Card>
+</CardGroup>
+
+## Detection Strategy
+
+Agents are detected as "installed" if any of these conditions are met:
+
+<Steps>
+  <Step title="Environment Variable">
+    Agent-specific environment variable is set (indicates the agent is running)
+  </Step>
+  
+  <Step title="Configuration File">
+    Agent's configuration file exists on disk
+  </Step>
+  
+  <Step title="Skill Directory">
+    Agent's skill directory exists
+  </Step>
+</Steps>
+
+## Examples
+
+### List All Known Agents
+
+```bash
+auto-skill agents list
+```
+
+<CodeGroup>
+```bash Output
+Known Agents (10 total)
+
+  [installed] Claude Code (claude-code)
+     Skills: /Users/username/.claude/skills
+     Anthropic's CLI for Claude
+
+  [not found] OpenCode (opencode)
+     Skills: /Users/username/.opencode/skills
+     Open-source coding agent
+
+  [not found] Codex CLI (codex)
+     Skills: /Users/username/.codex/skills
+     OpenAI's Codex CLI agent
+
+  [installed] Continue (continue)
+     Skills: /Users/username/.continue/skills
+     Continue.dev IDE extension
+
+  [not found] Aider (aider)
+     Skills: /Users/username/.aider/skills
+     AI pair programming tool
+
+  [installed] Cursor (cursor)
+     Skills: /Users/username/.cursor/skills
+     AI-first code editor
+
+  [not found] Windsurf (windsurf)
+     Skills: /Users/username/.windsurf/skills
+     Codeium's AI IDE
+
+  [not found] Cline (cline)
+     Skills: /Users/username/.cline/skills
+     AI coding agent for VS Code
+
+  [not found] Amp (amp)
+     Skills: /Users/username/.amp/skills
+     Sourcegraph's AI coding agent
+
+  [not found] GitHub Copilot (copilot)
+     Skills: /Users/username/.copilot/skills
+     GitHub's AI coding assistant
+```
+</CodeGroup>
+
+### Detect Installed Agents Only
+
+```bash
+auto-skill agents detect
+```
+
+<CodeGroup>
+```bash Output
+Detected Agents (3 installed)
+
+  Claude Code (claude-code)
+     Skills: /Users/username/.claude/skills
+
+  Continue (continue)
+     Skills: /Users/username/.continue/skills
+
+  Cursor (cursor)
+     Skills: /Users/username/.cursor/skills
+```
+</CodeGroup>
+
+### JSON Output - List
+
+```bash
+auto-skill agents list --json
+```
+
+<CodeGroup>
+```json Output
+{
+  "count": 10,
+  "agents": [
+    {
+      "id": "claude-code",
+      "name": "Claude Code",
+      "skillDir": "/Users/username/.claude/skills",
+      "installed": true,
+      "description": "Anthropic's CLI for Claude"
+    },
+    {
+      "id": "opencode",
+      "name": "OpenCode",
+      "skillDir": "/Users/username/.opencode/skills",
+      "installed": false,
+      "description": "Open-source coding agent"
+    },
+    {
+      "id": "codex",
+      "name": "Codex CLI",
+      "skillDir": "/Users/username/.codex/skills",
+      "installed": false,
+      "description": "OpenAI's Codex CLI agent"
+    }
+  ]
+}
+```
+</CodeGroup>
+
+### JSON Output - Detect
+
+```bash
+auto-skill agents detect --json
+```
+
+<CodeGroup>
+```json Output
+{
+  "count": 3,
+  "agents": [
+    {
+      "id": "claude-code",
+      "name": "Claude Code",
+      "skillDir": "/Users/username/.claude/skills"
+    },
+    {
+      "id": "continue",
+      "name": "Continue",
+      "skillDir": "/Users/username/.continue/skills"
+    },
+    {
+      "id": "cursor",
+      "name": "Cursor",
+      "skillDir": "/Users/username/.cursor/skills"
+    }
+  ]
+}
+```
+</CodeGroup>
+
+## Cross-Agent Skill Sharing
+
+Auto-Skill uses symlinks to share generated skills across all installed agents:
+
+```bash
+~/.claude/skills/auto/my-skill/     # Source skill
+~/.cursor/skills/my-skill/          # Symlink → ~/.claude/skills/auto/my-skill/
+~/.continue/skills/my-skill/        # Symlink → ~/.claude/skills/auto/my-skill/
+```
+
+**Benefits:**
+
+- Skills learned in one agent are immediately available in others
+- Single source of truth for skill content
+- No duplication or sync issues
+- Works across all 10 supported agents
+
+<Info>
+  Symlink creation happens automatically when Auto-Skill generates a new skill. You don't need to manually manage symlinks.
+</Info>
+
+## Agent Configuration
+
+Each agent has these properties:
+
+<ResponseField name="id" type="string" required>
+  Unique identifier (e.g., "claude-code", "cursor")
+</ResponseField>
+
+<ResponseField name="name" type="string" required>
+  Human-readable name (e.g., "Claude Code", "Cursor")
+</ResponseField>
+
+<ResponseField name="skillDir" type="string" required>
+  Absolute path to the agent's skill directory
+</ResponseField>
+
+<ResponseField name="envVar" type="string">
+  Environment variable that indicates the agent is running (e.g., "CLAUDE_SESSION_ID")
+</ResponseField>
+
+<ResponseField name="configFile" type="string">
+  Path to the agent's configuration file for detection
+</ResponseField>
+
+<ResponseField name="description" type="string">
+  Brief description of the agent
+</ResponseField>
+
+## Related Commands
+
+<CardGroup cols={2}>
+  <Card title="Initialize" icon="gear" href="/cli/init">
+    Set up Auto-Skill directories for all agents
+  </Card>
+  
+  <Card title="Lock Status" icon="lock" href="/cli/lock">
+    View locked skills across all agents
+  </Card>
+</CardGroup>

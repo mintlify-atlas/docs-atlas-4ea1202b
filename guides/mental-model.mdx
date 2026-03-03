@@ -1,0 +1,539 @@
+---
+title: 'Mental Model Integration'
+description: 'Integrate semantic codebase understanding with @mentalmodel/cli'
+icon: 'brain'
+---
+
+Auto-Skill integrates with **[@mentalmodel/cli](https://github.com/Michaelliv/mental)** to provide semantic understanding of your codebase beyond file structure and tool sequences.
+
+## What is Mental Model?
+
+Mental Model is a tool that captures the **semantic architecture** of your codebase:
+
+<CardGroup cols={2}>
+  <Card title="Domains" icon="cube">
+    **What exists**
+    
+    Core entities like User, Order, Payment
+  </Card>
+  
+  <Card title="Capabilities" icon="bolt">
+    **What it does**
+    
+    Actions like Checkout, ProcessPayment, SendNotification
+  </Card>
+  
+  <Card title="Aspects" icon="layer-group">
+    **How it's governed**
+    
+    Cross-cutting concerns like Auth, Validation, Logging
+  </Card>
+  
+  <Card title="Decisions" icon="scale-balanced">
+    **Why decisions were made**
+    
+    Architecture decisions with rationale and context
+  </Card>
+</CardGroup>
+
+## Installation
+
+```bash Install @mentalmodel/cli
+npm install -g @mentalmodel/cli
+
+# Verify installation
+mental --version
+```
+
+<Info>
+  Auto-Skill automatically detects if `mental` is available and gracefully degrades if not installed.
+</Info>
+
+## Mental Analyzer API
+
+Auto-Skill provides a Mental Model analyzer:
+
+```typescript Mental Analyzer
+import { createMentalAnalyzer } from '@matrixy/auto-skill';
+
+const analyzer = createMentalAnalyzer('/path/to/project');
+
+// Check if Mental CLI is available
+if (analyzer.isMentalAvailable()) {
+  // Load the Mental Model
+  const model = analyzer.loadModel();
+  console.log(model);
+  // {
+  //   domains: [...],
+  //   capabilities: [...],
+  //   aspects: [...],
+  //   decisions: [...]
+  // }
+}
+```
+
+## Mental Model Structure
+
+<Tabs>
+  <Tab title="Domains">
+    Core entities and their file references:
+    
+    ```typescript MentalDomain
+    interface MentalDomain {
+      name: string;          // e.g., 'User'
+      description: string;   // 'User account and profile management'
+      refs: string[];        // ['src/models/user.ts', 'src/api/users.ts']
+    }
+    ```
+    
+    **Example:**
+    
+    ```json
+    {
+      "name": "Order",
+      "description": "E-commerce order processing and fulfillment",
+      "refs": [
+        "src/models/order.ts",
+        "src/services/order-service.ts",
+        "src/api/orders.ts"
+      ]
+    }
+    ```
+  </Tab>
+  
+  <Tab title="Capabilities">
+    Actions that operate on domains:
+    
+    ```typescript MentalCapability
+    interface MentalCapability {
+      name: string;          // e.g., 'ProcessPayment'
+      description: string;   // 'Handle payment transactions via Stripe'
+      operatesOn: string[];  // ['Order', 'Payment']
+    }
+    ```
+    
+    **Example:**
+    
+    ```json
+    {
+      "name": "Checkout",
+      "description": "Complete order checkout and payment",
+      "operatesOn": ["Cart", "Order", "Payment", "Inventory"]
+    }
+    ```
+  </Tab>
+  
+  <Tab title="Aspects">
+    Cross-cutting concerns:
+    
+    ```typescript MentalAspect
+    interface MentalAspect {
+      name: string;          // e.g., 'Authentication'
+      description: string;   // 'JWT-based auth with refresh tokens'
+      appliesTo: string[];   // ['CreateOrder', 'UpdateProfile']
+    }
+    ```
+    
+    **Example:**
+    
+    ```json
+    {
+      "name": "Validation",
+      "description": "Input validation using Zod schemas",
+      "appliesTo": ["CreateUser", "CreateOrder", "ProcessPayment"]
+    }
+    ```
+  </Tab>
+  
+  <Tab title="Decisions">
+    Architecture decisions with rationale:
+    
+    ```typescript MentalDecision
+    interface MentalDecision {
+      id: string;            // e.g., 'ADR-001'
+      what: string;          // 'Use PostgreSQL for transactional data'
+      why: string;           // 'ACID guarantees for payment processing'
+      relatesTo: string[];   // ['domain:Order', 'domain:Payment']
+      docs: string[];        // ['docs/adr/001-database.md']
+    }
+    ```
+    
+    **Example:**
+    
+    ```json
+    {
+      "id": "ADR-003",
+      "what": "Microservices architecture with event-driven communication",
+      "why": "Enable independent scaling and deployment of services",
+      "relatesTo": ["domain:Order", "domain:Inventory", "domain:Shipping"],
+      "docs": ["docs/adr/003-microservices.md"]
+    }
+    ```
+  </Tab>
+</Tabs>
+
+## Using Mental Context
+
+Auto-Skill uses Mental Model to enhance pattern detection:
+
+<Steps>
+  <Step title="Detect Relevant Domains">
+    When a pattern is detected, find domains related to the files involved:
+    
+    ```typescript
+    const filePaths = [
+      'src/models/order.ts',
+      'src/services/payment-service.ts'
+    ];
+    
+    const domains = analyzer.getRelevantDomains(filePaths);
+    console.log(domains);
+    // [{ name: 'Order', ... }, { name: 'Payment', ... }]
+    ```
+  </Step>
+  
+  <Step title="Find Capabilities">
+    Discover what capabilities operate on these domains:
+    
+    ```typescript
+    const capabilities = analyzer.getCapabilitiesForDomains(domains);
+    console.log(capabilities);
+    // [
+    //   { name: 'ProcessPayment', operatesOn: ['Order', 'Payment'] },
+    //   { name: 'RefundOrder', operatesOn: ['Order', 'Payment'] }
+    // ]
+    ```
+  </Step>
+  
+  <Step title="Suggest Skills">
+    Generate skill suggestions based on capabilities:
+    
+    ```typescript
+    const hints = analyzer.suggestSkillsForCapability(capabilities[0]);
+    console.log(hints);
+    // [
+    //   { name: 'stripe-integration', source: 'mental-hint', confidence: 0.6 },
+    //   { name: 'payment-retry', source: 'mental-hint', confidence: 0.6 }
+    // ]
+    ```
+  </Step>
+  
+  <Step title="Enrich Pattern Metadata">
+    Attach Mental context to detected patterns:
+    
+    ```typescript
+    pattern.mentalContext = {
+      domains: domains.map(d => d.name),
+      capabilities: capabilities.map(c => c.name),
+      aspects: analyzer.getAspectsForCapability(capabilities[0]),
+      decisions: analyzer.getDecisionsForDomain(domains[0])
+    };
+    ```
+  </Step>
+</Steps>
+
+## Skill Hint Keywords
+
+Auto-Skill maps capability keywords to suggested skills:
+
+```typescript Skill Hints Map
+const SKILL_HINTS: Record<string, string[]> = {
+  checkout: ['payment-processing', 'cart-management', 'order-validation'],
+  payment: ['stripe-integration', 'payment-retry', 'refund-processing'],
+  auth: ['jwt-validation', 'oauth-flow', 'session-management'],
+  notification: ['email-sending', 'push-notifications', 'sms-gateway'],
+  search: ['elasticsearch-query', 'full-text-search', 'faceted-search'],
+  upload: ['file-upload', 'image-processing', 's3-upload'],
+  export: ['csv-export', 'pdf-generation', 'report-builder'],
+  import: ['csv-import', 'data-validation', 'bulk-insert'],
+  sync: ['data-sync', 'webhook-handler', 'event-bus']
+};
+```
+
+**Example matching:**
+
+```typescript
+const capability = { name: 'ProcessPayment', ... };
+const hints = analyzer.suggestSkillsForCapability(capability);
+
+// Matches keyword 'payment' in capability name
+// Returns: ['stripe-integration', 'payment-retry', 'refund-processing']
+```
+
+## Mental-Enhanced Pattern Detection
+
+When Mental Model is available, patterns include semantic context:
+
+<CodeGroup>
+
+```json Without Mental Model
+{
+  "id": "abc123",
+  "toolSequence": ["Read", "Edit", "Bash"],
+  "suggestedName": "read-and-run",
+  "description": "Workflow pattern: Read, Edit, Bash",
+  "confidence": 0.85,
+  "mentalContext": null
+}
+```
+
+```json With Mental Model
+{
+  "id": "abc123",
+  "toolSequence": ["Read", "Edit", "Bash"],
+  "suggestedName": "read-and-run",
+  "description": "Workflow pattern: Read, Edit, Bash",
+  "confidence": 0.85,
+  "mentalContext": {
+    "domains": ["Payment", "Order"],
+    "capabilities": ["ProcessPayment", "ValidateOrder"],
+    "suggestedSkills": [
+      "stripe-integration",
+      "payment-retry",
+      "order-validation"
+    ],
+    "aspects": [
+      { "name": "Validation", "description": "Input validation" },
+      { "name": "ErrorHandling", "description": "Retry and circuit breaking" }
+    ],
+    "decisions": [
+      {
+        "id": "ADR-005",
+        "what": "Use Stripe for payment processing",
+        "why": "PCI compliance and robust API"
+      }
+    ]
+  }
+}
+```
+
+</CodeGroup>
+
+## Proactive Discovery with Mental Model
+
+Mental context powers smarter skill recommendations:
+
+```typescript Mental-Enhanced Recommendations
+import {
+  createMentalAnalyzer,
+  createExternalSkillLoader,
+  createSkillRecommendationEngine
+} from '@matrixy/auto-skill';
+
+const analyzer = createMentalAnalyzer();
+const loader = createExternalSkillLoader();
+const engine = createSkillRecommendationEngine(loader);
+
+await loader.start();
+
+// Detect pattern with Mental context
+const pattern = {
+  toolSequence: ['Read', 'Edit', 'Bash'],
+  mentalContext: {
+    capabilities: ['ProcessPayment']
+  }
+};
+
+// Get recommendations
+const recommendations = await engine.recommendForPattern(pattern);
+
+// Mental context influences search queries:
+// - Searches for 'payment' skills
+// - Boosts results matching Stripe (from decisions)
+// - Filters by validation aspect
+
+console.log(recommendations);
+// [
+//   {
+//     type: 'external',
+//     externalSkill: {
+//       title: 'Stripe Payment Integration',
+//       matchReason: 'Matches capability: ProcessPayment',
+//       confidence: 0.9
+//     }
+//   }
+// ]
+
+await loader.stop();
+```
+
+## Mental Model CLI
+
+Create and manage Mental Models using the CLI:
+
+<Tabs>
+  <Tab title="Initialize">
+    ```bash
+    # Create .mental/mental.yml
+    mental init
+    ```
+  </Tab>
+  
+  <Tab title="Define Domains">
+    ```bash
+    mental add domain User "User accounts and authentication"
+    mental add domain Order "Order processing and fulfillment"
+    mental add domain Payment "Payment transactions"
+    ```
+  </Tab>
+  
+  <Tab title="Define Capabilities">
+    ```bash
+    mental add capability ProcessPayment "Handle Stripe payments" --operates-on Order,Payment
+    mental add capability Checkout "Complete order checkout" --operates-on Cart,Order,Payment
+    ```
+  </Tab>
+  
+  <Tab title="View Model">
+    ```bash
+    # Human-readable output
+    mental show
+    
+    # JSON output for tools
+    mental show --json
+    ```
+  </Tab>
+</Tabs>
+
+## Benefits of Mental Model Integration
+
+<AccordionGroup>
+  <Accordion title="Semantic Skill Matching">
+    Match patterns to skills based on **intent** rather than just tool sequences.
+    
+    **Without Mental Model:**
+    - Pattern: `[Read, Edit, Bash]`
+    - Suggestion: Generic "read-and-run" skill
+    
+    **With Mental Model:**
+    - Pattern: `[Read, Edit, Bash]` + Capability: `ProcessPayment`
+    - Suggestion: "stripe-integration" skill from community
+  </Accordion>
+  
+  <Accordion title="Context-Aware Recommendations">
+    Recommendations consider:
+    - Which domains are involved
+    - What capabilities are being performed
+    - What aspects apply (auth, validation, etc.)
+    - Why decisions were made (ADRs)
+  </Accordion>
+  
+  <Accordion title="Skill Discovery Hints">
+    Mental Model suggests **what skills might exist** before you even search:
+    
+    ```typescript
+    // Detect you're working on email notifications
+    const capability = { name: 'SendWelcomeEmail', operatesOn: ['User'] };
+    
+    // Auto-Skill suggests searching for:
+    // - email-sending
+    // - notification-service
+    // - sendgrid-integration
+    ```
+  </Accordion>
+  
+  <Accordion title="Architecture Decision Context">
+    Skills can reference architecture decisions:
+    
+    ```markdown SKILL.md
+    ---
+    name: stripe-payment-processing
+    description: Process payments using Stripe API
+    relates_to:
+      - ADR-005: Use Stripe for payment processing
+    ---
+    
+    This skill implements the payment processing workflow
+    following our architecture decision to use Stripe (ADR-005).
+    ```
+  </Accordion>
+</AccordionGroup>
+
+## Limitations
+
+<Warning>
+  Mental Model integration is **optional** and gracefully degrades:
+  
+  - If `mental` CLI is not installed, `isMentalAvailable()` returns `false`
+  - If `.mental/mental.yml` doesn't exist, `loadModel()` returns `null`
+  - Pattern detection works fine without Mental Model, just with less semantic context
+</Warning>
+
+## Example: Full Integration
+
+```typescript Complete Mental + Auto-Skill Workflow
+import {
+  createMentalAnalyzer,
+  createPatternDetector,
+  createEventStore,
+  createExternalSkillLoader,
+  createSkillRecommendationEngine
+} from '@matrixy/auto-skill';
+
+// 1. Load Mental Model
+const analyzer = createMentalAnalyzer('/path/to/project');
+const model = analyzer.loadModel();
+
+if (model) {
+  console.log('Mental Model loaded:', model.domains.length, 'domains');
+}
+
+// 2. Detect patterns from events
+const store = createEventStore();
+const detector = createPatternDetector();
+const sessions = store.getRecentSessions(7);
+const patterns = detector.detectPatterns(sessions);
+
+// 3. Enhance patterns with Mental context
+for (const pattern of patterns) {
+  // Extract file paths from tool events
+  const filePaths = extractFilePathsFromPattern(pattern);
+  
+  // Find relevant domains
+  const domains = analyzer.getRelevantDomains(filePaths);
+  
+  // Find capabilities
+  const capabilities = analyzer.getCapabilitiesForDomains(domains);
+  
+  // Suggest skills
+  const hints = capabilities.flatMap(cap =>
+    analyzer.suggestSkillsForCapability(cap)
+  );
+  
+  // Attach to pattern
+  pattern.mentalContext = {
+    domains: domains.map(d => d.name),
+    capabilities: capabilities.map(c => c.name),
+    suggestedSkills: hints.map(h => h.name)
+  };
+}
+
+// 4. Get external skill recommendations
+const loader = createExternalSkillLoader();
+const engine = createSkillRecommendationEngine(loader);
+
+await loader.start();
+
+for (const pattern of patterns) {
+  const recommendations = await engine.recommendForPattern(pattern);
+  console.log(`Pattern: ${pattern.suggestedName}`);
+  console.log(`Mental context: ${pattern.mentalContext?.capabilities}`);
+  console.log(`Recommendations:`, recommendations.map(r => r.externalSkill?.title));
+}
+
+await loader.stop();
+```
+
+## Next Steps
+
+<CardGroup cols={2}>
+  <Card title="Skill Providers" icon="network-wired" href="/guides/skill-providers">
+    Learn how Mental hints feed into skill discovery
+  </Card>
+  <Card title="Configuration" icon="gear" href="/guides/configuration">
+    Configure Mental Model integration settings
+  </Card>
+  <Card title="@mentalmodel/cli" icon="arrow-up-right-from-square" href="https://github.com/Michaelliv/mental">
+    Official Mental Model CLI documentation
+  </Card>
+</CardGroup>

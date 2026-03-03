@@ -1,0 +1,354 @@
+---
+title: "createSessionAnalyzer"
+description: "Extract rich context from coding sessions"
+icon: "chart-line"
+---
+
+# createSessionAnalyzer
+
+Analyzes complete coding session history to understand user intent, decision-making patterns, problem-solving strategies, and learning patterns.
+
+## Function Signature
+
+```typescript
+function createSessionAnalyzer(): {
+  analyzeSession(
+    sessionId: string,
+    events: ToolEvent[],
+    conversationLog?: string
+  ): SessionContext;
+  
+  detectProblemSolvingPatterns(
+    sessions: Array<{ sessionId: string; events: ToolEvent[] }>
+  ): ProblemSolvingPattern[];
+}
+```
+
+**Source:** `src/core/session-analyzer.ts:105`
+
+## Return Value
+
+Returns an object with session analysis methods.
+
+## Methods
+
+### analyzeSession
+
+Analyzes a complete session with full context extraction.
+
+<ParamField path="sessionId" type="string" required>
+  Session identifier.
+</ParamField>
+
+<ParamField path="events" type="ToolEvent[]" required>
+  Ordered list of tool events from the session.
+</ParamField>
+
+<ParamField path="conversationLog" type="string">
+  Optional full conversation transcript for deeper intent analysis.
+</ParamField>
+
+**Returns:** `SessionContext` - Rich analysis including intent, domains, workflow type, and success metrics.
+
+**Analysis pipeline:**
+1. Parse conversation turns (grouped by 60-second gaps)
+2. Detect primary user intent via keyword scoring
+3. Extract problem domains from file paths
+4. Detect workflow type from tool sequences
+5. Calculate success indicators (tool success rate, duration)
+
+**Source:** `src/core/session-analyzer.ts:302`
+
+### detectProblemSolvingPatterns
+
+Detects high-level problem-solving patterns across multiple sessions.
+
+<ParamField path="sessions" type="Array<{sessionId: string, events: ToolEvent[]}>" required>
+  Array of session data with events.
+</ParamField>
+
+**Returns:** `ProblemSolvingPattern[]` - List of detected patterns sorted by success rate descending.
+
+**Detection logic:**
+1. Analyze each session individually
+2. Group sessions by workflow type
+3. Calculate success rates per workflow
+4. Extract common domains and intents
+5. Create patterns for groups with 2+ occurrences
+
+**Source:** `src/core/session-analyzer.ts:340`
+
+## SessionContext Type
+
+<ResponseField name="sessionId" type="string">
+  Session identifier.
+</ResponseField>
+
+<ResponseField name="startTime" type="string">
+  ISO-8601 timestamp of first event.
+</ResponseField>
+
+<ResponseField name="endTime" type="string">
+  ISO-8601 timestamp of last event.
+</ResponseField>
+
+<ResponseField name="projectPath" type="string">
+  Absolute path to the project workspace.
+</ResponseField>
+
+<ResponseField name="turns" type="ConversationTurn[]">
+  Array of conversation turns (user messages + agent responses + tools used).
+</ResponseField>
+
+<ResponseField name="primaryIntent" type="string | null">
+  Detected user intent: `"debug"`, `"implement"`, `"refactor"`, `"test"`, `"explore"`, or `"document"`.
+</ResponseField>
+
+<ResponseField name="problemDomains" type="string[]">
+  List of problem domains extracted from file paths (e.g. `["src", "tests", "api"]`).
+</ResponseField>
+
+<ResponseField name="workflowType" type="string | null">
+  Detected workflow pattern: `"TDD"`, `"Debug-Systematic"`, `"Refactor-Safe"`, or `"Explore-Then-Implement"`.
+</ResponseField>
+
+<ResponseField name="successIndicators" type="Record<string, unknown>">
+  Success metrics:
+  - `tool_success_rate`: Ratio of successful tool invocations (0.0 to 1.0)
+  - `total_tools_used`: Count of tools invoked
+  - `session_duration_minutes`: Session duration in minutes
+</ResponseField>
+
+<ResponseField name="keyDecisions" type="string[]">
+  Important decisions made during the session (future enhancement).
+</ResponseField>
+
+**Source:** `src/types/index.ts:81-92`
+
+## ConversationTurn Type
+
+<ResponseField name="sessionId" type="string">
+  Session identifier.
+</ResponseField>
+
+<ResponseField name="timestamp" type="string">
+  ISO-8601 timestamp of the turn.
+</ResponseField>
+
+<ResponseField name="userMessage" type="string | null">
+  User's message (null if not available).
+</ResponseField>
+
+<ResponseField name="claudeResponse" type="string | null">
+  Agent's response (null if not available).
+</ResponseField>
+
+<ResponseField name="toolsUsed" type="string[]">
+  List of tools invoked during this turn.
+</ResponseField>
+
+<ResponseField name="intentCategory" type="string | null">
+  Categorized intent for this turn.
+</ResponseField>
+
+<ResponseField name="problemDomain" type="string | null">
+  Problem domain for this turn.
+</ResponseField>
+
+<ResponseField name="outcome" type="string | null">
+  Outcome of this turn (success/failure).
+</ResponseField>
+
+**Source:** `src/types/index.ts:69-78`
+
+## ProblemSolvingPattern Type
+
+<ResponseField name="patternId" type="string">
+  Unique pattern identifier (e.g. `"ps-TDD"`).
+</ResponseField>
+
+<ResponseField name="patternType" type="string">
+  Workflow type (e.g. `"TDD"`, `"Debug-Systematic"`).
+</ResponseField>
+
+<ResponseField name="description" type="string">
+  Plain language description of the pattern.
+</ResponseField>
+
+<ResponseField name="workflowSteps" type="string[]">
+  Generic workflow steps (e.g. `["Analyze problem", "Plan approach", "Implement", "Verify"]`).
+</ResponseField>
+
+<ResponseField name="successRate" type="number">
+  Success rate across sessions using this pattern (0.0 to 1.0).
+</ResponseField>
+
+<ResponseField name="occurrenceCount" type="number">
+  Number of sessions matching this pattern.
+</ResponseField>
+
+<ResponseField name="exampleSessions" type="string[]">
+  Sample session IDs (up to 3).
+</ResponseField>
+
+<ResponseField name="contextualIndicators" type="Record<string, unknown>">
+  Context metadata:
+  - `primary_intents`: List of primary intents across sessions
+  - `common_domains`: Top 3 problem domains
+</ResponseField>
+
+**Source:** `src/types/index.ts:95-104`
+
+## Intent Detection
+
+Intent is detected via keyword scoring across conversation turns:
+
+### Intent Keywords
+
+**debug**: bug, error, fix, issue, problem, not working, broken
+
+**implement**: create, add, implement, build, make, new feature
+
+**refactor**: refactor, clean up, reorganize, improve, optimize
+
+**test**: test, TDD, unit test, testing, coverage
+
+**explore**: understand, explain, how does, what is, show me
+
+**document**: document, comment, README, docs, documentation
+
+**Scoring algorithm:**
+1. Scan all user messages for keywords
+2. Increment intent score for each keyword match
+3. Return intent with highest score, or `null` if no matches
+
+**Source:** `src/core/session-analyzer.ts:21-28, 174`
+
+## Workflow Detection
+
+Workflow types are detected by matching tool sequences against known patterns:
+
+### Workflow Patterns
+
+**TDD**: `["Write", "Bash", "Edit", "Bash"]`
+- Keywords: test, TDD, red-green-refactor
+
+**Debug-Systematic**: `["Read", "Grep", "Bash", "Edit"]`
+- Keywords: error, bug, debug, fix
+
+**Refactor-Safe**: `["Read", "Edit", "Bash"]`
+- Keywords: refactor, improve, clean
+
+**Explore-Then-Implement**: `["Grep", "Read", "Write"]`
+- Keywords: understand, then, create
+
+**Source:** `src/core/session-analyzer.ts:31-51, 237`
+
+## Usage Example
+
+```typescript
+import { createSessionAnalyzer } from "./core/session-analyzer";
+import { createEventStore } from "./core/event-store";
+
+// Initialize analyzer
+const analyzer = createSessionAnalyzer();
+const store = createEventStore();
+
+// Analyze a single session
+const sessionId = "session-123";
+const events = store.getSessionEvents(sessionId);
+
+const context = analyzer.analyzeSession(sessionId, events);
+
+console.log(`\nSession Analysis: ${sessionId}`);
+console.log(`Duration: ${context.endTime} - ${context.startTime}`);
+console.log(`Primary intent: ${context.primaryIntent}`);
+console.log(`Workflow type: ${context.workflowType}`);
+console.log(`Problem domains: ${context.problemDomains.join(", ")}`);
+console.log(`\nSuccess Metrics:`);
+console.log(`  Tool success rate: ${(context.successIndicators.tool_success_rate * 100).toFixed(1)}%`);
+console.log(`  Total tools used: ${context.successIndicators.total_tools_used}`);
+console.log(`  Session duration: ${context.successIndicators.session_duration_minutes.toFixed(1)} minutes`);
+console.log(`\nConversation turns: ${context.turns.length}`);
+
+// Detect patterns across multiple sessions
+const sessions = store.getEventsWithInputs(undefined, 30)
+  .map((events, i) => ({
+    sessionId: events[0]?.sessionId ?? `session-${i}`,
+    events,
+  }));
+
+const patterns = analyzer.detectProblemSolvingPatterns(sessions);
+
+console.log(`\n\nDetected ${patterns.length} problem-solving patterns:\n`);
+
+for (const pattern of patterns) {
+  console.log(`${pattern.patternType} (${pattern.occurrenceCount} sessions)`);
+  console.log(`  Success rate: ${(pattern.successRate * 100).toFixed(1)}%`);
+  console.log(`  Description: ${pattern.description}`);
+  console.log(`  Primary intents: ${pattern.contextualIndicators.primary_intents.join(", ")}`);
+  console.log(`  Common domains: ${pattern.contextualIndicators.common_domains.join(", ")}`);
+  console.log(`  Example sessions: ${pattern.exampleSessions.slice(0, 2).join(", ")}`);
+  console.log();
+}
+```
+
+## Problem Domain Extraction
+
+Domains are extracted from file paths in tool inputs:
+
+```typescript
+// Input: /Users/dev/project/src/api/routes.ts
+// Domain: "api"
+
+// Input: /Users/dev/project/tests/unit/auth.test.ts
+// Domain: "unit"
+```
+
+Algorithm:
+1. Extract `path` or `file_path` from tool inputs
+2. Split path by `/` or `\\`
+3. Take parent directory name (second-to-last component)
+4. Return up to 5 unique domains
+
+**Source:** `src/core/session-analyzer.ts:210`
+
+## Conversation Turn Grouping
+
+Events are grouped into turns based on 60-second time gaps:
+
+```typescript
+// Events with < 60 seconds between them = same turn
+Event 1: 14:30:00 (Read)
+Event 2: 14:30:15 (Edit)   ← Same turn
+Event 3: 14:30:45 (Bash)   ← Same turn
+
+// Gap > 60 seconds = new turn
+Event 4: 14:32:00 (Grep)   ← New turn
+```
+
+This grouping helps identify discrete problem-solving steps within a session.
+
+**Source:** `src/core/session-analyzer.ts:119`
+
+## Success Rate Calculation
+
+Success indicators are calculated from event metadata:
+
+**Tool Success Rate:**
+```typescript
+successfulTools / totalTools
+```
+
+**Session Duration:**
+```typescript
+(lastEventTimestamp - firstEventTimestamp) / 60000  // milliseconds to minutes
+```
+
+**Source:** `src/core/session-analyzer.ts:255`
+
+## See Also
+
+- [createPatternDetector](/api/pattern-detector) - Uses session context for v2 pattern enrichment
+- [createEventStore](/api/event-store) - Provides event data for analysis
+- [SessionContext Type](/types#sessioncontext) - Full context schema

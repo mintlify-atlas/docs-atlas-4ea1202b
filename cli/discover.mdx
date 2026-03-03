@@ -1,0 +1,238 @@
+---
+title: auto-skill discover
+description: Discover patterns and skills relevant to your current project
+---
+
+# auto-skill discover
+
+Analyze your current project to discover relevant patterns and suggest skills. Auto-Skill scans local workflow patterns and optionally queries external skill sources like Skills.sh.
+
+## Usage
+
+```bash
+auto-skill discover [options]
+```
+
+## Options
+
+<ParamField path="--project" type="string" default="current directory">
+  Path to the project to analyze. Defaults to the current working directory.
+</ParamField>
+
+<ParamField path="--no-mental" type="boolean" default="false">
+  Disable Mental CLI integration for semantic analysis
+</ParamField>
+
+<ParamField path="--no-external" type="boolean" default="false">
+  Disable Skills.sh external skill discovery
+</ParamField>
+
+<ParamField path="--limit" type="string" default="10">
+  Maximum number of skill suggestions to return
+</ParamField>
+
+<ParamField path="--json" type="boolean" default="false">
+  Output results in JSON format
+</ParamField>
+
+## How It Works
+
+<Steps>
+  <Step title="Project Context Analysis">
+    Analyzes files, languages, and frameworks in the specified project directory
+  </Step>
+  
+  <Step title="Local Pattern Detection">
+    Scans your recent workflow history for repeated tool sequences and successful patterns
+  </Step>
+  
+  <Step title="External Skill Search" icon="globe">
+    Queries Skills.sh for community skills matching your project context
+  </Step>
+  
+  <Step title="Mental Model Integration" icon="brain">
+    Uses Mental CLI (if installed) for semantic codebase understanding
+  </Step>
+  
+  <Step title="Recommendation Ranking">
+    Scores and ranks suggestions based on relevance and confidence
+  </Step>
+</Steps>
+
+## Discovery Methods
+
+### Local Pattern Detection
+
+Analyzes your workflow history to detect:
+
+- **Repeated sequences** - Same tool calls 3+ times
+- **Success patterns** - High success rate on similar tasks
+- **Error recovery** - Successful self-correction workflows
+- **Design patterns** - Architectural patterns (MVC, Factory, TDD, etc.)
+
+### External Skill Discovery
+
+Searches 27,000+ community skills from:
+
+- **Skills.sh registry** - Verified community skills
+- **RFC 8615 well-known endpoints** - Organization skill catalogs
+- **GitHub repositories** - Skills with `SKILL.md` files
+
+### Hybrid Recommendations
+
+Combines local and external discovery to suggest:
+
+- **Graduation candidates** - Local patterns matching proven external skills
+- **Enhancement opportunities** - External skills that complement your workflow
+- **Best practices** - Battle-tested patterns from the community
+
+## Examples
+
+### Discover for Current Project
+
+```bash
+auto-skill discover
+```
+
+<CodeGroup>
+```bash Output
+Discovering skills for: /Users/username/projects/my-app
+
+No suggestions found yet. Work on some files first.
+```
+</CodeGroup>
+
+<Info>
+  Auto-Skill needs some workflow history before it can detect patterns. Use your coding agent normally, and patterns will appear after 3+ occurrences.
+</Info>
+
+### Discover for Specific Project
+
+```bash
+auto-skill discover --project ~/projects/my-app
+```
+
+Analyzes a specific project directory instead of the current directory.
+
+### Disable External Discovery
+
+```bash
+auto-skill discover --no-external
+```
+
+Only analyze local patterns without querying Skills.sh or external sources. Useful for:
+
+- Offline development
+- Private/sensitive projects
+- Faster discovery (local-only)
+
+### Disable Mental Integration
+
+```bash
+auto-skill discover --no-mental
+```
+
+Skip semantic codebase analysis via Mental CLI.
+
+### Limit Results
+
+```bash
+auto-skill discover --limit 5
+```
+
+Return only the top 5 most relevant suggestions.
+
+### JSON Output
+
+```bash
+auto-skill discover --json
+```
+
+<CodeGroup>
+```json Output
+{
+  "project_path": "/Users/username/projects/my-app",
+  "count": 0,
+  "suggestions": []
+}
+```
+
+```json With Suggestions
+{
+  "project_path": "/Users/username/projects/my-app",
+  "count": 3,
+  "suggestions": [
+    {
+      "type": "external",
+      "title": "React Test Patterns",
+      "source": "skillssh",
+      "confidence": 0.92,
+      "reason": "Detected React + Jest in project",
+      "action": "install",
+      "url": "https://skills.sh/skills/react-test-patterns"
+    },
+    {
+      "type": "local",
+      "title": "Debug API errors",
+      "confidence": 0.85,
+      "occurrences": 5,
+      "action": "create"
+    },
+    {
+      "type": "hybrid",
+      "title": "TDD Workflow",
+      "confidence": 0.78,
+      "reason": "Local pattern matches community skill",
+      "action": "graduate"
+    }
+  ]
+}
+```
+</CodeGroup>
+
+## Pattern Detection Criteria
+
+Patterns are detected when they meet these thresholds (configurable in `~/.claude/auto-skill.local.md`):
+
+<ResponseField name="min_occurrences" type="number" default="3">
+  Minimum repetitions to detect a pattern
+</ResponseField>
+
+<ResponseField name="min_confidence" type="number" default="0.7">
+  Minimum confidence score (0.0-1.0) to suggest
+</ResponseField>
+
+<ResponseField name="lookback_days" type="number" default="7">
+  Days of history to analyze
+</ResponseField>
+
+## Confidence Scoring
+
+Suggestions are scored based on:
+
+| Confidence | Source | Meaning |
+|-----------|--------|----------|
+| 50% | External | Relevant based on project context |
+| 75% | Local | Proven pattern in your workflow |
+| 85% | Graduated | Battle-tested (used 5+ times, 80%+ success) |
+| 90%+ | Hybrid | Local pattern + matching community skill |
+
+## Related Commands
+
+<CardGroup cols={2}>
+  <Card title="Graduate Skills" icon="graduation-cap" href="/cli/graduate">
+    Promote local patterns to permanent skills
+  </Card>
+  
+  <Card title="View Telemetry" icon="chart-line" href="/cli/telemetry">
+    Check which patterns are most effective
+  </Card>
+</CardGroup>
+
+## Installation
+
+To install discovered skills, use the [Skills CLI](https://skills.sh/docs/cli):
+
+```bash
+npx skills add owner/repo
+```

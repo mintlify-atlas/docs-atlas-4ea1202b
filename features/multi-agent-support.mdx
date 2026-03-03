@@ -1,0 +1,387 @@
+---
+title: Multi-Agent Support
+description: Cross-agent skill sharing via symlinks for 10 AI coding agents
+icon: users
+---
+
+## Overview
+
+Auto-Skill supports **10 AI coding agents** with automatic cross-agent skill sharing. When a skill is generated or installed, Auto-Skill creates symlinks in all detected agent skill directories, enabling any agent to benefit from skills learned by another.
+
+<Note>
+**Cross-agent learning**: A skill generated while using Claude Code becomes instantly available to Cursor, Aider, Windsurf, and all other installed agents.
+</Note>
+
+## Supported Agents
+
+Auto-Skill detects and supports the following coding agents:
+
+<CardGroup cols={2}>
+  <Card title="Claude Code" icon="robot">
+    Anthropic's CLI for Claude
+    
+    **Skill Dir:** `~/.claude/skills`
+  </Card>
+  <Card title="OpenCode" icon="code">
+    Open-source coding agent
+    
+    **Skill Dir:** `~/.opencode/skills`
+  </Card>
+  <Card title="Cursor" icon="pen-nib">
+    AI-first code editor
+    
+    **Skill Dir:** `~/.cursor/skills`
+  </Card>
+  <Card title="Aider" icon="terminal">
+    AI pair programming tool
+    
+    **Skill Dir:** `~/.aider/skills`
+  </Card>
+  <Card title="Windsurf" icon="wind">
+    Codeium's AI IDE
+    
+    **Skill Dir:** `~/.windsurf/skills`
+  </Card>
+  <Card title="Continue" icon="forward">
+    Continue.dev IDE extension
+    
+    **Skill Dir:** `~/.continue/skills`
+  </Card>
+  <Card title="Cline" icon="wand-magic-sparkles">
+    AI coding agent for VS Code
+    
+    **Skill Dir:** `~/.cline/skills`
+  </Card>
+  <Card title="Codex CLI" icon="brackets-curly">
+    OpenAI's Codex CLI agent
+    
+    **Skill Dir:** `~/.codex/skills`
+  </Card>
+  <Card title="Amp" icon="bolt">
+    Sourcegraph's AI coding agent
+    
+    **Skill Dir:** `~/.amp/skills`
+  </Card>
+  <Card title="GitHub Copilot" icon="github">
+    GitHub's AI coding assistant
+    
+    **Skill Dir:** `~/.copilot/skills`
+  </Card>
+</CardGroup>
+
+## Agent Detection
+
+Auto-Skill detects installed agents using three strategies:
+
+<Steps>
+  <Step title="Environment Variables">
+    Checks for agent-specific environment variables (e.g., `CLAUDE_SESSION_ID`)
+  </Step>
+  <Step title="Configuration Files">
+    Looks for agent config files (e.g., `~/.claude/settings.json`)
+  </Step>
+  <Step title="Skill Directories">
+    Checks if the agent's skill directory exists
+  </Step>
+</Steps>
+
+<CodeGroup>
+```typescript src/core/agent-registry.ts
+const KNOWN_AGENTS: AgentConfig[] = [
+  {
+    id: "claude-code",
+    name: "Claude Code",
+    skillDir: path.join(HOME, ".claude", "skills"),
+    envVar: "CLAUDE_SESSION_ID",
+    configFile: "~/.claude/settings.json",
+    description: "Anthropic's CLI for Claude",
+  },
+  {
+    id: "cursor",
+    name: "Cursor",
+    skillDir: path.join(HOME, ".cursor", "skills"),
+    configFile: "~/.cursor/settings.json",
+    description: "AI-first code editor",
+  },
+  {
+    id: "aider",
+    name: "Aider",
+    skillDir: path.join(HOME, ".aider", "skills"),
+    configFile: "~/.aider.conf.yml",
+    description: "AI pair programming tool",
+  },
+  // ... 7 more agents
+];
+```
+</CodeGroup>
+
+### Detection Implementation
+
+<Accordion title="isInstalled() Function">
+```typescript
+function isInstalled(agent: AgentConfig): boolean {
+  // 1. Check env var (indicates agent is running)
+  if (agent.envVar && process.env[agent.envVar]) {
+    return true;
+  }
+
+  // 2. Check config file existence
+  if (agent.configFile) {
+    const expanded = expandHome(agent.configFile);
+    if (fs.existsSync(expanded)) {
+      return true;
+    }
+  }
+
+  // 3. Check skill directory existence
+  return fs.existsSync(agent.skillDir);
+}
+```
+</Accordion>
+
+## Symlink Mechanism
+
+When a skill is created, Auto-Skill automatically creates symlinks in all detected agent directories:
+
+<CodeGroup>
+```typescript src/core/agent-registry.ts
+function createSkillSymlinks(
+  skillPath: string,
+  skillName: string,
+  excludeAgentId?: string,
+): string[] {
+  const created: string[] = [];
+
+  // Determine source directory to link to
+  const stat = fs.existsSync(skillPath) ? fs.statSync(skillPath) : null;
+  const source = stat?.isDirectory() ? skillPath : path.dirname(skillPath);
+
+  for (const agent of detectInstalledAgents()) {
+    if (agent.id === excludeAgentId) {
+      continue; // Skip source agent
+    }
+
+    const targetDir = path.join(agent.skillDir, skillName);
+
+    // Skip if already exists
+    if (fs.existsSync(targetDir)) {
+      continue;
+    }
+
+    try {
+      fs.mkdirSync(path.dirname(targetDir), { recursive: true });
+      fs.symlinkSync(source, targetDir, "dir");
+      created.push(targetDir);
+    } catch {
+      // Best-effort: continue on failure
+    }
+  }
+
+  return created;
+}
+```
+</CodeGroup>
+
+### Example
+
+When Claude Code generates a skill at `~/.claude/skills/react-testing/SKILL.md`, Auto-Skill creates symlinks:
+
+```bash
+~/.cursor/skills/react-testing -> ~/.claude/skills/react-testing
+~/.aider/skills/react-testing -> ~/.claude/skills/react-testing
+~/.windsurf/skills/react-testing -> ~/.claude/skills/react-testing
+# ... and so on for all installed agents
+```
+
+<Tip>
+Symlinks ensure that all agents reference the same skill file. Updates to the skill are instantly reflected across all agents.
+</Tip>
+
+## Agent Registry API
+
+### createAgentRegistry()
+
+Factory function to create an agent registry instance.
+
+```typescript
+import { createAgentRegistry } from "auto-skill";
+
+const registry = createAgentRegistry();
+```
+
+### Methods
+
+<ResponseField name="listAgents" type="() => AgentConfig[]">
+  List all known agent configurations (all 10 agents).
+</ResponseField>
+
+<ResponseField name="detectInstalledAgents" type="() => AgentConfig[]">
+  Detect which agents are currently installed on this system.
+
+  ```typescript
+  const installed = registry.detectInstalledAgents();
+  console.log(`Found ${installed.length} installed agents`);
+  // Output: Found 3 installed agents
+  ```
+</ResponseField>
+
+<ResponseField name="detectCurrentAgent" type="() => AgentConfig | null">
+  Detect which agent is currently running based on environment variables.
+
+  ```typescript
+  const current = registry.detectCurrentAgent();
+  if (current) {
+    console.log(`Running in ${current.name}`);
+  }
+  ```
+</ResponseField>
+
+<ResponseField name="getAgent" type="(agentId: string) => AgentConfig | null">
+  Get a specific agent configuration by ID.
+
+  ```typescript
+  const claude = registry.getAgent("claude-code");
+  console.log(claude?.skillDir); // ~/.claude/skills
+  ```
+</ResponseField>
+
+<ResponseField name="getAgentSkillDir" type="(agentId: string) => string | null">
+  Get the skill directory path for a specific agent.
+
+  ```typescript
+  const dir = registry.getAgentSkillDir("cursor");
+  console.log(dir); // /home/user/.cursor/skills
+  ```
+</ResponseField>
+
+<ResponseField name="createSkillSymlinks" type="(skillPath: string, skillName: string, excludeAgentId?: string) => string[]">
+  Create symlinks to a skill in all installed agents' skill directories.
+
+  **Parameters:**
+  - `skillPath` - Path to the skill file or directory
+  - `skillName` - Name of the skill (used as symlink directory name)
+  - `excludeAgentId` - Agent to exclude (typically the source agent)
+
+  **Returns:** Array of created symlink paths
+
+  ```typescript
+  const links = registry.createSkillSymlinks(
+    "~/.claude/skills/react-testing",
+    "react-testing",
+    "claude-code" // Exclude source agent
+  );
+  console.log(`Created ${links.length} symlinks`);
+  ```
+</ResponseField>
+
+<ResponseField name="removeSkillSymlinks" type="(skillName: string) => number">
+  Remove symlinks for a skill from all agent directories.
+
+  **Returns:** Number of symlinks removed
+
+  ```typescript
+  const removed = registry.removeSkillSymlinks("react-testing");
+  console.log(`Removed ${removed} symlinks`);
+  ```
+</ResponseField>
+
+<ResponseField name="registerAgent" type="(agent: AgentConfig) => void">
+  Register a new agent configuration (for custom agents).
+
+  ```typescript
+  registry.registerAgent({
+    id: "my-agent",
+    name: "My Custom Agent",
+    skillDir: "/path/to/skills",
+    description: "Custom agent",
+  });
+  ```
+</ResponseField>
+
+<ResponseField name="unregisterAgent" type="(agentId: string) => boolean">
+  Remove an agent from the registry.
+
+  **Returns:** True if removed, false if not found
+</ResponseField>
+
+## CLI Commands
+
+### List Agents
+
+List all known and detected agents:
+
+```bash
+npx auto-skill agents
+```
+
+<Accordion title="Output Example">
+```
+Known Agents (10):
+
+✓ Claude Code      ~/.claude/skills       [INSTALLED]
+✓ Cursor           ~/.cursor/skills       [INSTALLED]
+✓ Aider            ~/.aider/skills        [INSTALLED]
+○ Windsurf         ~/.windsurf/skills
+○ Continue         ~/.continue/skills
+○ Cline            ~/.cline/skills
+○ Codex CLI        ~/.codex/skills
+○ OpenCode         ~/.opencode/skills
+○ Amp              ~/.amp/skills
+○ GitHub Copilot   ~/.copilot/skills
+
+Installed: 3 agents
+Current: Claude Code (detected via CLAUDE_SESSION_ID)
+```
+</Accordion>
+
+### View Agent Details
+
+```bash
+npx auto-skill agents --agent claude-code
+```
+
+## Custom Agents
+
+You can register custom agents at runtime:
+
+```typescript
+import { createAgentRegistry } from "auto-skill";
+
+const registry = createAgentRegistry();
+
+registry.registerAgent({
+  id: "my-agent",
+  name: "My Agent",
+  skillDir: "/path/to/my-agent/skills",
+  envVar: "MY_AGENT_SESSION",
+  configFile: "~/.my-agent/config.json",
+  description: "My custom coding agent",
+});
+
+const installed = registry.detectInstalledAgents();
+// Now includes your custom agent if detected
+```
+
+## Architecture Notes
+
+From CLAUDE.md:
+
+> **Multi-Agent**: Supports multiple coding agents with cross-agent skill sharing via symlinks
+>
+> - **Implementation**: Agent Plugin - Hooks for observation, skills for output, cross-agent symlinks
+> - **Skill storage**: Local filesystem - Simplicity, matches existing skill system
+
+<Tip>
+Symlinks are the key to cross-agent compatibility. They ensure skills are stored once and referenced by all agents, avoiding duplication and keeping all agents in sync.
+</Tip>
+
+## See Also
+
+<CardGroup cols={2}>
+  <Card title="Skill Graduation" icon="graduation-cap" href="/features/skill-graduation">
+    Promote external skills to local
+  </Card>
+  <Card title="Lock File" icon="lock" href="/features/lock-file">
+    Track installed skills with integrity verification
+  </Card>
+</CardGroup>

@@ -1,0 +1,217 @@
+---
+title: auto-skill init
+description: Initialize auto-skill configuration and directories
+---
+
+# auto-skill init
+
+Initialize Auto-Skill by creating the required directory structure, configuration file, and checking for optional dependencies.
+
+## Usage
+
+```bash
+auto-skill init [options]
+```
+
+## Options
+
+<ParamField path="--force" type="boolean" default="false">
+  Force recreate configuration file even if it already exists
+</ParamField>
+
+<ParamField path="--json" type="boolean" default="false">
+  Output results in JSON format
+</ParamField>
+
+## What It Creates
+
+<Steps>
+  <Step title="Claude Directory">
+    Creates `~/.claude/` if it doesn't exist
+  </Step>
+  
+  <Step title="Auto-Skill Data Directory">
+    Creates `~/.claude/auto-skill/` for storing events database and internal data
+  </Step>
+  
+  <Step title="Skills Output Directory">
+    Creates `~/.claude/skills/auto/` where generated skills will be stored
+  </Step>
+  
+  <Step title="Configuration File">
+    Creates `~/.claude/auto-skill.local.md` with default settings
+  </Step>
+</Steps>
+
+## Configuration File
+
+The generated `~/.claude/auto-skill.local.md` includes:
+
+```yaml ~/.claude/auto-skill.local.md
+---
+detection:
+  min_occurrences: 3
+  min_sequence_length: 2
+  max_sequence_length: 10
+  lookback_days: 7
+  min_confidence: 0.7
+  ignored_tools:
+    - AskUserQuestion
+
+hybrid:
+  enable_mental: true
+  enable_external: true
+  auto_graduate: true
+
+enabled: true
+---
+
+# Auto-Skill Configuration
+```
+
+### Configuration Options
+
+<ResponseField name="detection" type="object">
+  Pattern detection settings
+  
+  <Expandable title="properties">
+    <ResponseField name="min_occurrences" type="number" default="3">
+      Minimum number of times a pattern must occur to be detected
+    </ResponseField>
+    
+    <ResponseField name="min_sequence_length" type="number" default="2">
+      Minimum number of tools in a sequence
+    </ResponseField>
+    
+    <ResponseField name="max_sequence_length" type="number" default="10">
+      Maximum number of tools in a sequence
+    </ResponseField>
+    
+    <ResponseField name="lookback_days" type="number" default="7">
+      How many days of history to analyze
+    </ResponseField>
+    
+    <ResponseField name="min_confidence" type="number" default="0.7">
+      Minimum confidence score (0.0-1.0) to suggest a pattern
+    </ResponseField>
+    
+    <ResponseField name="ignored_tools" type="string[]">
+      List of tool names to exclude from pattern detection
+    </ResponseField>
+  </Expandable>
+</ResponseField>
+
+<ResponseField name="hybrid" type="object">
+  External skill integration settings
+  
+  <Expandable title="properties">
+    <ResponseField name="enable_mental" type="boolean" default="true">
+      Enable Mental CLI integration for semantic codebase understanding
+    </ResponseField>
+    
+    <ResponseField name="enable_external" type="boolean" default="true">
+      Enable Skills.sh external skill discovery
+    </ResponseField>
+    
+    <ResponseField name="auto_graduate" type="boolean" default="true">
+      Automatically suggest skill graduation when criteria are met
+    </ResponseField>
+  </Expandable>
+</ResponseField>
+
+<ResponseField name="enabled" type="boolean" default="true">
+  Master switch for Auto-Skill functionality
+</ResponseField>
+
+## Dependency Check
+
+The init command checks for optional dependencies:
+
+<Card title="Mental CLI" icon="brain">
+  Used for semantic codebase understanding and better pattern detection.
+  
+  ```bash
+  npm install -g @mentalmodel/cli
+  ```
+  
+  [Learn more about Mental](https://github.com/Michaelliv/mental)
+</Card>
+
+## Examples
+
+### Standard Initialization
+
+```bash
+auto-skill init
+```
+
+<CodeGroup>
+```bash Output
+  Created Claude directory: /Users/username/.claude
+  Created Auto-Skill data: /Users/username/.claude/auto-skill
+  Created Skills output: /Users/username/.claude/skills/auto
+  Created config: /Users/username/.claude/auto-skill.local.md
+
+Checking dependencies:
+  Mental CLI: not found (npm i -g @mentalmodel/cli)
+
+Initialization complete!
+Run 'auto-skill discover' to find skills.
+```
+</CodeGroup>
+
+### Force Recreate Configuration
+
+```bash
+auto-skill init --force
+```
+
+Recreates the configuration file even if it already exists. Useful for resetting to defaults.
+
+### JSON Output
+
+```bash
+auto-skill init --json
+```
+
+<CodeGroup>
+```json Output
+{
+  "created": [
+    "/Users/username/.claude",
+    "/Users/username/.claude/auto-skill",
+    "/Users/username/.claude/skills/auto",
+    "/Users/username/.claude/auto-skill.local.md"
+  ],
+  "success": true
+}
+```
+</CodeGroup>
+
+## Directory Structure
+
+After initialization, your directory structure will look like:
+
+```bash
+~/.claude/
+├── auto-skill/           # Internal data (events.db, patterns)
+├── skills/
+│   └── auto/            # Auto-generated skills
+└── auto-skill.local.md  # Configuration file
+```
+
+<Note>
+  The `~/.claude/` directory is used by multiple coding agents. Auto-Skill stores its data in subdirectories to avoid conflicts.
+</Note>
+
+## Next Steps
+
+<CardGroup cols={2}>
+  <Card title="Discover Patterns" icon="magnifying-glass" href="/cli/discover">
+    Find skills relevant to your current project
+  </Card>
+  
+  <Card title="List Agents" icon="robot" href="/cli/agents">
+    Check which coding agents are installed
+  </Card>
+</CardGroup>

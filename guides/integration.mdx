@@ -1,0 +1,240 @@
+---
+title: 'Integration Guide'
+description: 'Learn how to integrate Auto-Skill into your coding agent workflows'
+icon: 'plug'
+---
+
+Auto-Skill integrates seamlessly into your coding agent workflow through hooks, capturing tool usage events automatically and analyzing them for patterns.
+
+## How It Works
+
+Auto-Skill uses a **hook-based observation model** that captures workflow events without interfering with your normal coding sessions.
+
+<Steps>
+  <Step title="Hook Installation">
+    When you install Auto-Skill via `npx skills add MaTriXy/auto-skill`, the system registers two hooks in your agent's configuration:
+
+    - **PostToolUse hook** — Captures every tool execution
+    - **Stop hook** — Analyzes the session when the agent stops
+  </Step>
+
+  <Step title="Event Recording">
+    Each tool invocation is recorded to a local SQLite database with:
+    - Session ID
+    - Tool name and parameters
+    - Success/failure outcome
+    - Project path
+    - Agent type (detected automatically)
+  </Step>
+
+  <Step title="Pattern Analysis">
+    When the session ends, Auto-Skill analyzes the captured events for:
+    - Repeated tool sequences (3+ occurrences)
+    - Success patterns
+    - Workflow intent (debug, implement, refactor)
+    - Design patterns (TDD, MVC, etc.)
+  </Step>
+
+  <Step title="Skill Suggestion">
+    High-confidence patterns are presented for review, with the option to:
+    - Generate a SKILL.md file
+    - Customize the skill content
+    - Share across multiple agents
+    - Publish to the community
+  </Step>
+</Steps>
+
+## Hook Configuration
+
+Auto-Skill's hooks are defined in `hooks/hooks.json`:
+
+```json hooks/hooks.json
+{
+  "hooks": [
+    {
+      "type": "PostToolUse",
+      "command": "node \"$CLAUDE_PROJECT_ROOT/dist/hooks/observer.js\" record",
+      "description": "Record tool usage events for pattern detection"
+    },
+    {
+      "type": "Stop",
+      "command": "node \"$CLAUDE_PROJECT_ROOT/dist/hooks/observer.js\" analyze",
+      "description": "Analyze session for patterns when Claude stops"
+    }
+  ]
+}
+```
+
+These hooks are automatically registered by the coding agent when Auto-Skill is installed.
+
+## Observer Implementation
+
+The observer hook captures tool usage events and stores them in the event database:
+
+<CodeGroup>
+
+```typescript Record Event
+// Captures tool invocation from PostToolUse hook
+function recordEvent(): void {
+  const hookInput = parseHookInput();
+  const toolName = hookInput.tool_name as string | undefined;
+  if (!toolName) return;
+
+  // Skip self-referential events to avoid infinite loops
+  if (toolName.toLowerCase().includes("auto-skill")) return;
+
+  const store = createEventStore();
+  const toolInput = typeof hookInput.tool_input === "object"
+    ? (hookInput.tool_input as Record<string, unknown>)
+    : {};
+  const toolResponse = String(hookInput.tool_response || "");
+  
+  // Detect success/failure from response
+  const errorKeywords = ["error", "failed", "exception", "traceback"];
+  const success = !errorKeywords.some((kw) =>
+    toolResponse.toLowerCase().includes(kw),
+  );
+
+  store.recordEvent(
+    getSessionId(),
+    getProjectPath(),
+    toolName,
+    toolInput,
+    toolResponse || undefined,
+    success,
+    getAgentId(),
+  );
+}
+```
+
+```typescript Analyze Session
+// Triggers pattern analysis when agent stops
+function analyzeSession(): void {
+  const store = createEventStore();
+  const events = store.getSessionEvents(getSessionId());
+  if (!events || events.length === 0) return;
+
+  console.log("\n" + "=".repeat(60));
+  console.log("Auto-Skill: Session analysis complete.");
+  console.log("Run 'auto-skill discover' to review patterns.");
+  console.log("=".repeat(60) + "\n");
+}
+```
+
+</CodeGroup>
+
+## Observation Flow
+
+<Tabs>
+  <Tab title="Event Capture">
+    ```mermaid
+    sequenceDiagram
+        participant Agent as Coding Agent
+        participant Hook as PostToolUse Hook
+        participant Observer as observer.ts
+        participant DB as SQLite Database
+        
+        Agent->>Agent: Execute tool (Read, Write, Bash, etc.)
+        Agent->>Hook: Trigger PostToolUse hook
+        Hook->>Observer: Call record command
+        Observer->>Observer: Parse tool name, input, response
+        Observer->>Observer: Detect success/failure
+        Observer->>DB: Store ToolEvent
+        Observer->>Hook: Exit 0 (graceful degradation)
+        Hook->>Agent: Continue workflow
+    ```
+  </Tab>
+  
+  <Tab title="Session Analysis">
+    ```mermaid
+    sequenceDiagram
+        participant Agent as Coding Agent
+        participant Hook as Stop Hook
+        participant Observer as observer.ts
+        participant DB as SQLite Database
+        participant Detector as Pattern Detector
+        
+        Agent->>Agent: Session ends
+        Agent->>Hook: Trigger Stop hook
+        Hook->>Observer: Call analyze command
+        Observer->>DB: Fetch session events
+        Observer->>Detector: Analyze for patterns
+        Detector->>Detector: Detect sequences, intent, design patterns
+        Observer->>Agent: Display summary message
+    ```
+  </Tab>
+</Tabs>
+
+## Environment Variables
+
+The observer automatically reads environment variables from your coding agent:
+
+| Variable | Purpose | Example |
+|----------|---------|----------|
+| `CLAUDE_SESSION_ID` | Unique session identifier | `sess_abc123xyz` |
+| `CLAUDE_PROJECT_DIR` | Current project directory | `/home/user/my-project` |
+| `CLAUDE_PROJECT_ROOT` | Auto-Skill installation directory | `~/.claude/skills/auto-skill` |
+
+<Info>
+  Different coding agents may use different environment variable names. Auto-Skill's agent registry automatically detects the correct variables for your agent.
+</Info>
+
+## Data Storage
+
+All captured events are stored locally in SQLite:
+
+```
+~/.claude/auto-skill/events.db
+```
+
+The database schema includes:
+
+- **events** — Tool invocation records
+- **sessions** — Session metadata
+- **patterns** — Detected workflow patterns
+- **skill_adoptions** — Tracking of skill usage and graduation
+
+<Warning>
+  The observer is designed with **graceful degradation** — it never throws errors or interrupts your workflow. If recording fails, it silently exits with status 0.
+</Warning>
+
+## Multi-Agent Support
+
+Auto-Skill detects your current coding agent automatically:
+
+```typescript Agent Detection
+function getAgentId(): string {
+  const registry = createAgentRegistry();
+  const agent = registry.detectCurrentAgent();
+  return agent?.id || "unknown";
+}
+```
+
+Supported agents include:
+- **Claude Code** (`claude`)
+- **Cursor** (`cursor`)
+- **Codex** (`codex`)
+- **Aider** (`aider`)
+- **Windsurf** (`windsurf`)
+- **Continue** (`continue`)
+
+<Check>
+  Skills generated by Auto-Skill work across all supported agents through symlink-based sharing.
+</Check>
+
+## Next Steps
+
+<CardGroup cols={2}>
+  <Card title="Custom Patterns" icon="sliders" href="/guides/custom-patterns">
+    Configure detection thresholds and ignored tools
+  </Card>
+  <Card title="Mental Model" icon="brain" href="/guides/mental-model">
+    Integrate semantic codebase understanding
+  </Card>
+  <Card title="Skill Providers" icon="network-wired" href="/guides/skill-providers">
+    Discover skills from external sources
+  </Card>
+  <Card title="Configuration" icon="gear" href="/guides/configuration">
+    Complete configuration reference
+  </Card>
+</CardGroup>

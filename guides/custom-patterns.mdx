@@ -1,0 +1,349 @@
+---
+title: 'Custom Pattern Detection'
+description: 'Customize how Auto-Skill detects and filters workflow patterns'
+icon: 'sliders'
+---
+
+Auto-Skill's pattern detection is highly configurable. You can customize detection thresholds, sequence lengths, lookback periods, and ignored tools to match your workflow.
+
+## Detection Configuration
+
+Pattern detection behavior is controlled by the `DetectionConfig` interface:
+
+```typescript DetectionConfig Interface
+export interface DetectionConfig {
+  minOccurrences: number;        // Minimum times a pattern must repeat
+  minSequenceLength: number;     // Minimum number of tools in a sequence
+  maxSequenceLength: number;     // Maximum number of tools in a sequence
+  lookbackDays: number;          // How far back to analyze sessions
+  minConfidence: number;         // Minimum confidence score (0.0-1.0)
+  ignoredTools: string[];        // Tools to exclude from pattern detection
+}
+```
+
+## Default Values
+
+<CardGroup cols={2}>
+  <Card title="minOccurrences" icon="repeat">
+    **Default: `3`**
+    
+    A tool sequence must appear at least 3 times across different sessions to be considered a pattern.
+  </Card>
+  
+  <Card title="minSequenceLength" icon="arrows-left-right">
+    **Default: `2`**
+    
+    Sequences must contain at least 2 tools. Single-tool patterns are too generic.
+  </Card>
+  
+  <Card title="maxSequenceLength" icon="expand">
+    **Default: `10`**
+    
+    Sequences longer than 10 tools are truncated. Very long patterns are often noise.
+  </Card>
+  
+  <Card title="lookbackDays" icon="calendar">
+    **Default: `7`**
+    
+    Analyzes the last 7 days of sessions. Older patterns may be stale.
+  </Card>
+  
+  <Card title="minConfidence" icon="gauge-high">
+    **Default: `0.7`**
+    
+    Only patterns with 70%+ confidence are suggested for skill generation.
+  </Card>
+  
+  <Card title="ignoredTools" icon="ban">
+    **Default: `["AskUserQuestion"]`**
+    
+    These tools are excluded from pattern detection (too interactive).
+  </Card>
+</CardGroup>
+
+## Configuration File
+
+You can override defaults using a project-local configuration file:
+
+```markdown .claude/auto-skill.local.md
+---
+detection:
+  min_occurrences: 5
+  min_sequence_length: 3
+  max_sequence_length: 8
+  lookback_days: 14
+  min_confidence: 0.8
+  ignored_tools:
+    - AskUserQuestion
+    - WebFetch
+    - Task
+---
+
+# Auto-Skill Local Configuration
+
+This file customizes pattern detection for this project.
+```
+
+<Info>
+  The configuration file uses YAML frontmatter, similar to SKILL.md files. The body content is optional and ignored.
+</Info>
+
+## Loading Configuration
+
+Configuration is loaded with project-specific overrides:
+
+```typescript Loading Config
+import { loadConfig } from '@matrixy/auto-skill';
+
+// Load default config
+const defaultConfig = loadConfig();
+
+// Load config with project overrides
+const projectConfig = loadConfig('/path/to/project');
+```
+
+The loader:
+1. Starts with default values
+2. Looks for `.claude/auto-skill.local.md` in the project directory
+3. Parses YAML frontmatter
+4. Merges overrides into the default config
+5. Returns the merged `Config` object
+
+## Confidence Scoring
+
+Auto-Skill calculates confidence using a weighted formula:
+
+<Steps>
+  <Step title="Occurrence Score (40%)">
+    Logarithmic scaling rewards frequent patterns:
+    
+    ```typescript
+    const occurrenceScore = Math.min(
+      1.0,
+      Math.log(occurrenceCount + 1) / Math.log(10)
+    );
+    ```
+    
+    - 3 occurrences → ~0.60
+    - 5 occurrences → ~0.78
+    - 10 occurrences → ~1.00
+  </Step>
+  
+  <Step title="Length Score (20%)">
+    Optimal sequence length is 3-5 tools:
+    
+    ```typescript
+    if (sequenceLength >= 3 && sequenceLength <= 5) {
+      lengthScore = 1.0;
+    } else if (sequenceLength === 2) {
+      lengthScore = 0.7;
+    } else if (sequenceLength > 5) {
+      lengthScore = Math.max(0.5, 1.0 - (sequenceLength - 5) * 0.1);
+    }
+    ```
+  </Step>
+  
+  <Step title="Success Score (25%)">
+    Ratio of successful executions:
+    
+    ```typescript
+    const successScore = successCount / totalCount;
+    ```
+    
+    - 100% success → 1.0
+    - 80% success → 0.8
+    - 50% success → 0.5
+  </Step>
+  
+  <Step title="Recency Score (15%)">
+    Recent patterns score higher:
+    
+    ```typescript
+    const daysSinceLast = (nowMs - lastSeenMs) / 86_400_000;
+    const recencyScore = Math.max(0.5, 1.0 - daysSinceLast * 0.05);
+    ```
+    
+    - Used today → 1.0
+    - 5 days ago → 0.75
+    - 10 days ago → 0.5 (floor)
+  </Step>
+</Steps>
+
+**Final confidence:**
+
+```typescript
+const confidence =
+  occurrenceScore * 0.4 +
+  lengthScore * 0.2 +
+  successScore * 0.25 +
+  recencyScore * 0.15;
+```
+
+## Ignoring Tools
+
+Some tools should be excluded from pattern detection because they:
+- Are too interactive (`AskUserQuestion`)
+- Fetch external content (`WebFetch`)
+- Delegate to other agents (`Task`)
+- Are Auto-Skill commands themselves
+
+<Tabs>
+  <Tab title="Configuration">
+    ```yaml
+    detection:
+      ignored_tools:
+        - AskUserQuestion
+        - WebFetch
+        - Task
+        - TodoWrite
+    ```
+  </Tab>
+  
+  <Tab title="Runtime Filtering">
+    ```typescript
+    // Observer automatically skips self-referential events
+    if (toolName.toLowerCase().includes("auto-skill")) return;
+    
+    // Pattern detector filters ignored tools
+    const config = loadConfig(projectPath);
+    const sequences = eventSessions
+      .map((events) => 
+        events
+          .filter((e) => !config.detection.ignoredTools.includes(e.toolName))
+          .map((e) => e.toolName)
+      );
+    ```
+  </Tab>
+</Tabs>
+
+## Tuning for Your Workflow
+
+<AccordionGroup>
+  <Accordion title="I want more aggressive pattern detection">
+    Lower the occurrence threshold and minimum confidence:
+    
+    ```yaml
+    detection:
+      min_occurrences: 2
+      min_confidence: 0.6
+    ```
+    
+    **Tradeoff:** You may see more false positives and noise.
+  </Accordion>
+  
+  <Accordion title="I only want high-confidence patterns">
+    Raise the confidence threshold and occurrence requirement:
+    
+    ```yaml
+    detection:
+      min_occurrences: 5
+      min_confidence: 0.85
+    ```
+    
+    **Tradeoff:** You may miss useful patterns that haven't repeated enough yet.
+  </Accordion>
+  
+  <Accordion title="I work on multiple projects simultaneously">
+    Increase the lookback period:
+    
+    ```yaml
+    detection:
+      lookback_days: 30
+    ```
+    
+    **Tradeoff:** Older patterns may no longer be relevant.
+  </Accordion>
+  
+  <Accordion title="I want to detect longer workflows">
+    Increase the max sequence length:
+    
+    ```yaml
+    detection:
+      max_sequence_length: 15
+    ```
+    
+    **Tradeoff:** Very long sequences are harder to match and may be too specific.
+  </Accordion>
+</AccordionGroup>
+
+## Pattern Detection Pipeline
+
+```mermaid
+graph LR
+    A[Event Sessions] --> B[Filter Ignored Tools]
+    B --> C[Extract Tool Sequences]
+    C --> D[Sequence Matcher]
+    D --> E[Find Common Subsequences]
+    E --> F[Calculate Confidence]
+    F --> G{confidence >= minConfidence?}
+    G -->|Yes| H[Generate Pattern]
+    G -->|No| I[Discard]
+    H --> J[Session Context Analysis]
+    J --> K[Design Pattern Detection]
+    K --> L[Detected Patterns]
+```
+
+## Advanced: Per-Tool Weights
+
+<Note>
+  **Coming in v6.0:** Per-tool weighting will allow you to assign importance scores to specific tools, influencing confidence calculations.
+  
+  ```yaml
+  detection:
+    tool_weights:
+      Bash: 1.2      # Shell commands are high-signal
+      Edit: 1.1      # Code edits are important
+      Read: 0.8      # Reading files is common
+      Grep: 0.9      # Searching is exploratory
+  ```
+</Note>
+
+## Example Patterns by Confidence
+
+<CodeGroup>
+
+```json High Confidence (0.9)
+{
+  "toolSequence": ["Read", "Edit", "Bash"],
+  "occurrenceCount": 8,
+  "successRate": 1.0,
+  "confidence": 0.92,
+  "suggestedName": "read-and-run",
+  "description": "Read code, edit it, then run tests"
+}
+```
+
+```json Medium Confidence (0.7)
+{
+  "toolSequence": ["Grep", "Read", "Edit"],
+  "occurrenceCount": 3,
+  "successRate": 0.67,
+  "confidence": 0.71,
+  "suggestedName": "search-and-edit",
+  "description": "Search codebase, read files, make edits"
+}
+```
+
+```json Low Confidence (0.5) - Filtered Out
+{
+  "toolSequence": ["Read", "Read"],
+  "occurrenceCount": 2,
+  "successRate": 1.0,
+  "confidence": 0.54,
+  "suggestedName": "read-then-read",
+  "description": "Too generic, below threshold"
+}
+```
+
+</CodeGroup>
+
+## Next Steps
+
+<CardGroup cols={2}>
+  <Card title="Configuration Reference" icon="book" href="/guides/configuration">
+    Complete reference for all config options
+  </Card>
+  <Card title="Integration Guide" icon="plug" href="/guides/integration">
+    Learn how patterns are detected in real-time
+  </Card>
+</CardGroup>

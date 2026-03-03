@@ -1,0 +1,138 @@
+---
+title: CLI Overview
+description: Command-line interface for Auto-Skill pattern detection and skill management
+---
+
+# CLI Overview
+
+The Auto-Skill CLI provides commands for initializing configuration, discovering patterns, managing skills, and viewing telemetry.
+
+## Installation
+
+```bash
+npm install -g @matrixy/auto-skill
+```
+
+## Usage
+
+```bash
+auto-skill [command] [options]
+```
+
+## Available Commands
+
+<CardGroup cols={2}>
+  <Card title="init" icon="gear" href="/cli/init">
+    Initialize auto-skill configuration and directories
+  </Card>
+  
+  <Card title="discover" icon="magnifying-glass" href="/cli/discover">
+    Discover patterns relevant to your current project
+  </Card>
+  
+  <Card title="agents" icon="robot" href="/cli/agents">
+    List and detect installed coding agents
+  </Card>
+  
+  <Card title="lock" icon="lock" href="/cli/lock">
+    Manage skill lock file and verify integrity
+  </Card>
+  
+  <Card title="graduate" icon="graduation-cap" href="/cli/graduate">
+    Promote skills from auto-generated to permanent
+  </Card>
+  
+  <Card title="telemetry" icon="chart-line" href="/cli/telemetry">
+    View usage telemetry and effectiveness reports
+  </Card>
+</CardGroup>
+
+## Global Options
+
+All commands support the following option:
+
+<ParamField path="--json" type="boolean" default="false">
+  Output results in JSON format instead of human-readable text
+</ParamField>
+
+## Command Reference
+
+```bash
+auto-skill --help
+```
+
+<CodeGroup>
+```bash Terminal Output
+auto-skill [command] [options]
+
+Auto-Skill - Automatically learn and generate skills
+
+Options:
+  -V, --version              output the version number
+  -h, --help                 display help for command
+
+Commands:
+  init [options]             Initialize auto-skill
+  discover [options]         Discover skills for current project
+  stats [options]            Show adoption statistics
+  graduate [action]          Manage skill graduation
+  agents [action]            Manage agent configurations
+  lock [action]              Manage skill lock file
+  telemetry [action]         View usage telemetry
+  help [command]             display help for command
+```
+</CodeGroup>
+
+## Version
+
+```bash
+auto-skill --version
+# 4.0.1
+```
+
+## Getting Started
+
+<Steps>
+  <Step title="Initialize Auto-Skill">
+    ```bash
+    auto-skill init
+    ```
+    Creates configuration files and directories in `~/.claude/`
+  </Step>
+  
+  <Step title="Discover Patterns">
+    ```bash
+    cd your-project
+    auto-skill discover
+    ```
+    Analyzes your project for skill opportunities
+  </Step>
+  
+  <Step title="View Telemetry">
+    ```bash
+    auto-skill telemetry report
+    ```
+    Check skill effectiveness and usage statistics
+  </Step>
+</Steps>
+
+<Info>
+  For skill search and installation, use the [Skills CLI](https://skills.sh/docs/cli):
+  ```bash
+  npx skills find [query]        # Search for skills
+  npx skills add owner/repo      # Install skills
+  npx skills list                # List installed skills
+  ```
+</Info>
+
+## Next Steps
+
+<CardGroup cols={2}>
+  <Card title="Initialize Configuration" icon="rocket" href="/cli/init">
+    Set up Auto-Skill for the first time
+  </Card>
+  
+  <Card title="Discover Patterns" icon="magnifying-glass" href="/cli/discover">
+    Find skills relevant to your project
+  </Card>
+</CardGroup>

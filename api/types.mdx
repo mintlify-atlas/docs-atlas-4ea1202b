@@ -1,0 +1,1614 @@
+---
+title: 'Types'
+description: 'Complete TypeScript type definitions for Auto-Skill'
+---
+
+## Overview
+
+Auto-Skill's type system provides comprehensive TypeScript interfaces for all core functionality. Types are organized by domain and consolidated from Python dataclasses across all modules.
+
+Source: `src/types/index.ts`
+
+---
+
+## Event Types
+
+<Accordion title="ToolEvent">
+
+Represents a single tool invocation event captured by the observer.
+
+<ResponseField name="id" type="string" required>
+  Unique identifier for the tool event
+</ResponseField>
+
+<ResponseField name="sessionId" type="string" required>
+  Session identifier this event belongs to
+</ResponseField>
+
+<ResponseField name="projectPath" type="string" required>
+  Path to the project where the tool was used
+</ResponseField>
+
+<ResponseField name="toolName" type="string" required>
+  Name of the tool that was invoked
+</ResponseField>
+
+<ResponseField name="toolInput" type="Record<string, unknown>" required>
+  Input parameters passed to the tool
+</ResponseField>
+
+<ResponseField name="toolResponse" type="string | null" required>
+  Response returned by the tool, or null if no response
+</ResponseField>
+
+<ResponseField name="success" type="boolean" required>
+  Whether the tool invocation was successful
+</ResponseField>
+
+<ResponseField name="timestamp" type="string" required>
+  ISO-8601 timestamp of when the event occurred
+</ResponseField>
+
+<ResponseField name="agentId" type="string">
+  Optional identifier for the agent that invoked the tool
+</ResponseField>
+
+```typescript
+interface ToolEvent {
+  id: string;
+  sessionId: string;
+  projectPath: string;
+  toolName: string;
+  toolInput: Record<string, unknown>;
+  toolResponse: string | null;
+  success: boolean;
+  timestamp: string;
+  agentId?: string;
+}
+```
+
+</Accordion>
+
+<Accordion title="TelemetryEvent">
+
+A telemetry event for tracking auto-skill usage and performance.
+
+<ResponseField name="eventType" type="string" required>
+  Type of telemetry event
+</ResponseField>
+
+<ResponseField name="timestamp" type="string" required>
+  ISO-8601 timestamp of when the event occurred
+</ResponseField>
+
+<ResponseField name="sessionId" type="string">
+  Optional session identifier
+</ResponseField>
+
+<ResponseField name="projectPath" type="string">
+  Optional project path
+</ResponseField>
+
+<ResponseField name="metadata" type="Record<string, unknown>">
+  Additional metadata for the event
+</ResponseField>
+
+```typescript
+interface TelemetryEvent {
+  eventType: string;
+  timestamp: string;
+  sessionId?: string;
+  projectPath?: string;
+  metadata?: Record<string, unknown>;
+}
+```
+
+</Accordion>
+
+---
+
+## Pattern Types
+
+<Accordion title="DetectedPattern">
+
+A detected workflow pattern with v1 + v2 metadata and hybrid Phase 3 enhancements.
+
+<ResponseField name="id" type="string" required>
+  Unique identifier for the detected pattern
+</ResponseField>
+
+<ResponseField name="toolSequence" type="string[]" required>
+  Sequence of tool names that form this pattern
+</ResponseField>
+
+<ResponseField name="occurrenceCount" type="number" required>
+  Number of times this pattern has been observed
+</ResponseField>
+
+<ResponseField name="confidence" type="number" required>
+  Confidence score for this pattern (0-1)
+</ResponseField>
+
+<ResponseField name="sessionIds" type="string[]" required>
+  List of session IDs where this pattern was detected
+</ResponseField>
+
+<ResponseField name="firstSeen" type="string" required>
+  ISO-8601 timestamp of when this pattern was first detected
+</ResponseField>
+
+<ResponseField name="lastSeen" type="string" required>
+  ISO-8601 timestamp of when this pattern was last seen
+</ResponseField>
+
+<ResponseField name="successRate" type="number" required>
+  Success rate of this pattern (0-1)
+</ResponseField>
+
+<ResponseField name="suggestedName" type="string" required>
+  Auto-generated name for the skill
+</ResponseField>
+
+<ResponseField name="suggestedDescription" type="string" required>
+  Auto-generated description of what the skill does
+</ResponseField>
+
+<ResponseField name="sessionContext" type="Record<string, unknown> | null">
+  V2: Rich session context metadata
+</ResponseField>
+
+<ResponseField name="codeContext" type="Record<string, unknown> | null">
+  V2: Code-level context and indicators
+</ResponseField>
+
+<ResponseField name="designPatterns" type="Record<string, unknown>[]">
+  V2: Detected design patterns in the workflow
+</ResponseField>
+
+<ResponseField name="problemSolvingApproach" type="Record<string, unknown> | null">
+  V2: Identified problem-solving strategy
+</ResponseField>
+
+<ResponseField name="mentalContext" type="Record<string, unknown> | null">
+  Hybrid Phase 3: Mental model and reasoning context
+</ResponseField>
+
+```typescript
+interface DetectedPattern {
+  id: string;
+  toolSequence: string[];
+  occurrenceCount: number;
+  confidence: number;
+  sessionIds: string[];
+  firstSeen: string;
+  lastSeen: string;
+  successRate: number;
+  suggestedName: string;
+  suggestedDescription: string;
+  sessionContext?: Record<string, unknown> | null;
+  codeContext?: Record<string, unknown> | null;
+  designPatterns?: Record<string, unknown>[];
+  problemSolvingApproach?: Record<string, unknown> | null;
+  mentalContext?: Record<string, unknown> | null;
+}
+```
+
+</Accordion>
+
+<Accordion title="SequenceMatch">
+
+A matched subsequence with occurrence information from sequence analysis.
+
+<ResponseField name="sequence" type="string[]" required>
+  The matched sequence of tool names
+</ResponseField>
+
+<ResponseField name="occurrences" type="number" required>
+  Number of times this sequence occurred
+</ResponseField>
+
+<ResponseField name="sessionIndices" type="number[]" required>
+  Indices of sessions where this sequence was found
+</ResponseField>
+
+```typescript
+interface SequenceMatch {
+  sequence: string[];
+  occurrences: number;
+  sessionIndices: number[];
+}
+```
+
+</Accordion>
+
+<Accordion title="DesignPattern">
+
+Represents a detected design pattern in code or workflow.
+
+<ResponseField name="patternId" type="string" required>
+  Unique identifier for the design pattern
+</ResponseField>
+
+<ResponseField name="patternType" type="string" required>
+  Type of pattern: "architectural", "coding", or "workflow"
+</ResponseField>
+
+<ResponseField name="patternName" type="string" required>
+  Name of the design pattern (e.g., "MVC", "Factory", "TDD")
+</ResponseField>
+
+<ResponseField name="confidence" type="number" required>
+  Confidence score for pattern detection (0-1)
+</ResponseField>
+
+<ResponseField name="description" type="string" required>
+  Description of the detected pattern
+</ResponseField>
+
+<ResponseField name="indicators" type="string[]" required>
+  List of indicators that led to pattern detection
+</ResponseField>
+
+<ResponseField name="affectedFiles" type="string[]">
+  Files where this pattern was detected
+</ResponseField>
+
+<ResponseField name="codeExamples" type="string[]">
+  Code snippets demonstrating the pattern
+</ResponseField>
+
+<ResponseField name="metadata" type="Record<string, unknown>">
+  Additional metadata about the pattern
+</ResponseField>
+
+```typescript
+interface DesignPattern {
+  patternId: string;
+  patternType: string;
+  patternName: string;
+  confidence: number;
+  description: string;
+  indicators: string[];
+  affectedFiles?: string[];
+  codeExamples?: string[];
+  metadata?: Record<string, unknown>;
+}
+```
+
+</Accordion>
+
+<Accordion title="PatternContext">
+
+Context about when and why a design pattern is appropriate.
+
+<ResponseField name="patternName" type="string" required>
+  Name of the design pattern
+</ResponseField>
+
+<ResponseField name="whenToUse" type="string" required>
+  Guidance on when this pattern should be used
+</ResponseField>
+
+<ResponseField name="benefits" type="string[]" required>
+  Benefits of using this pattern
+</ResponseField>
+
+<ResponseField name="tradeOffs" type="string[]" required>
+  Trade-offs and costs of using this pattern
+</ResponseField>
+
+<ResponseField name="commonMistakes" type="string[]">
+  Common mistakes when implementing this pattern
+</ResponseField>
+
+```typescript
+interface PatternContext {
+  patternName: string;
+  whenToUse: string;
+  benefits: string[];
+  tradeOffs: string[];
+  commonMistakes?: string[];
+}
+```
+
+</Accordion>
+
+<Accordion title="ProblemSolvingPattern">
+
+A detected problem-solving approach pattern.
+
+<ResponseField name="patternId" type="string" required>
+  Unique identifier for the pattern
+</ResponseField>
+
+<ResponseField name="patternType" type="string" required>
+  Type of problem-solving approach
+</ResponseField>
+
+<ResponseField name="description" type="string" required>
+  Description of the problem-solving strategy
+</ResponseField>
+
+<ResponseField name="workflowSteps" type="string[]" required>
+  Steps in the problem-solving workflow
+</ResponseField>
+
+<ResponseField name="successRate" type="number" required>
+  Success rate of this approach (0-1)
+</ResponseField>
+
+<ResponseField name="occurrenceCount" type="number" required>
+  Number of times this approach was observed
+</ResponseField>
+
+<ResponseField name="exampleSessions" type="string[]" required>
+  Session IDs demonstrating this approach
+</ResponseField>
+
+<ResponseField name="contextualIndicators" type="Record<string, unknown>" required>
+  Context clues that indicate when this approach is appropriate
+</ResponseField>
+
+```typescript
+interface ProblemSolvingPattern {
+  patternId: string;
+  patternType: string;
+  description: string;
+  workflowSteps: string[];
+  successRate: number;
+  occurrenceCount: number;
+  exampleSessions: string[];
+  contextualIndicators: Record<string, unknown>;
+}
+```
+
+</Accordion>
+
+---
+
+## Session Types
+
+<Accordion title="ConversationTurn">
+
+A single turn in the conversation (user message + agent response).
+
+<ResponseField name="sessionId" type="string" required>
+  Session identifier this turn belongs to
+</ResponseField>
+
+<ResponseField name="timestamp" type="string" required>
+  ISO-8601 timestamp of the conversation turn
+</ResponseField>
+
+<ResponseField name="userMessage" type="string | null" required>
+  User's message, or null if system-initiated
+</ResponseField>
+
+<ResponseField name="claudeResponse" type="string | null" required>
+  Agent's response, or null if no response
+</ResponseField>
+
+<ResponseField name="toolsUsed" type="string[]" required>
+  List of tools used during this turn
+</ResponseField>
+
+<ResponseField name="intentCategory" type="string | null">
+  Detected user intent category
+</ResponseField>
+
+<ResponseField name="problemDomain" type="string | null">
+  Identified problem domain
+</ResponseField>
+
+<ResponseField name="outcome" type="string | null">
+  Outcome of this conversation turn
+</ResponseField>
+
+```typescript
+interface ConversationTurn {
+  sessionId: string;
+  timestamp: string;
+  userMessage: string | null;
+  claudeResponse: string | null;
+  toolsUsed: string[];
+  intentCategory?: string | null;
+  problemDomain?: string | null;
+  outcome?: string | null;
+}
+```
+
+</Accordion>
+
+<Accordion title="SessionContext">
+
+Rich context for a complete coding session.
+
+<ResponseField name="sessionId" type="string" required>
+  Unique session identifier
+</ResponseField>
+
+<ResponseField name="startTime" type="string" required>
+  ISO-8601 timestamp of session start
+</ResponseField>
+
+<ResponseField name="endTime" type="string" required>
+  ISO-8601 timestamp of session end
+</ResponseField>
+
+<ResponseField name="projectPath" type="string" required>
+  Path to the project for this session
+</ResponseField>
+
+<ResponseField name="turns" type="ConversationTurn[]" required>
+  All conversation turns in this session
+</ResponseField>
+
+<ResponseField name="primaryIntent" type="string | null">
+  Primary intent for the session (debug, implement, refactor, test)
+</ResponseField>
+
+<ResponseField name="problemDomains" type="string[]" required>
+  All problem domains addressed in this session
+</ResponseField>
+
+<ResponseField name="workflowType" type="string | null">
+  Type of workflow used (TDD, debugging, feature implementation)
+</ResponseField>
+
+<ResponseField name="successIndicators" type="Record<string, unknown>" required>
+  Indicators of session success
+</ResponseField>
+
+<ResponseField name="keyDecisions" type="string[]" required>
+  Important decisions made during the session
+</ResponseField>
+
+```typescript
+interface SessionContext {
+  sessionId: string;
+  startTime: string;
+  endTime: string;
+  projectPath: string;
+  turns: ConversationTurn[];
+  primaryIntent?: string | null;
+  problemDomains: string[];
+  workflowType?: string | null;
+  successIndicators: Record<string, unknown>;
+  keyDecisions: string[];
+}
+```
+
+</Accordion>
+
+---
+
+## Skill Types
+
+<Accordion title="SkillCandidate">
+
+A skill candidate ready for user review and confirmation.
+
+<ResponseField name="name" type="string" required>
+  Suggested name for the skill
+</ResponseField>
+
+<ResponseField name="description" type="string" required>
+  Description of what the skill does
+</ResponseField>
+
+<ResponseField name="steps" type="string[]" required>
+  Procedural steps for the skill
+</ResponseField>
+
+<ResponseField name="outputPath" type="string" required>
+  Where the SKILL.md file will be written
+</ResponseField>
+
+<ResponseField name="yamlFrontmatter" type="Record<string, unknown>" required>
+  YAML frontmatter metadata for the skill
+</ResponseField>
+
+<ResponseField name="useFork" type="boolean" required>
+  Whether this skill should use agent forking
+</ResponseField>
+
+<ResponseField name="agentType" type="string | null" required>
+  Target agent type, or null for cross-agent
+</ResponseField>
+
+<ResponseField name="allowedTools" type="string[]" required>
+  List of tools allowed in this skill
+</ResponseField>
+
+<ResponseField name="pattern" type="DetectedPattern" required>
+  The detected pattern this skill is based on
+</ResponseField>
+
+<ResponseField name="v2Content" type="Record<string, unknown> | null">
+  V2 enhanced content and context
+</ResponseField>
+
+```typescript
+interface SkillCandidate {
+  name: string;
+  description: string;
+  steps: string[];
+  outputPath: string;
+  yamlFrontmatter: Record<string, unknown>;
+  useFork: boolean;
+  agentType: string | null;
+  allowedTools: string[];
+  pattern: DetectedPattern;
+  v2Content?: Record<string, unknown> | null;
+}
+```
+
+</Accordion>
+
+<Accordion title="SkillAdoption">
+
+Tracks adoption and performance of a skill (external or local).
+
+<ResponseField name="skillId" type="string" required>
+  Unique identifier for the skill
+</ResponseField>
+
+<ResponseField name="skillName" type="string" required>
+  Name of the skill
+</ResponseField>
+
+<ResponseField name="source" type="string" required>
+  Source of the skill: "external", "local", or "mental-hint"
+</ResponseField>
+
+<ResponseField name="initialConfidence" type="number" required>
+  Initial confidence score when adopted
+</ResponseField>
+
+<ResponseField name="currentConfidence" type="number" required>
+  Current confidence score based on usage
+</ResponseField>
+
+<ResponseField name="usageCount" type="number" required>
+  Number of times the skill has been used
+</ResponseField>
+
+<ResponseField name="successCount" type="number" required>
+  Number of successful uses
+</ResponseField>
+
+<ResponseField name="failureCount" type="number" required>
+  Number of failed uses
+</ResponseField>
+
+<ResponseField name="firstUsed" type="string" required>
+  ISO-8601 timestamp of first use
+</ResponseField>
+
+<ResponseField name="lastUsed" type="string" required>
+  ISO-8601 timestamp of most recent use
+</ResponseField>
+
+<ResponseField name="graduatedToLocal" type="boolean" required>
+  Whether this skill has graduated to local status
+</ResponseField>
+
+```typescript
+interface SkillAdoption {
+  skillId: string;
+  skillName: string;
+  source: string;
+  initialConfidence: number;
+  currentConfidence: number;
+  usageCount: number;
+  successCount: number;
+  failureCount: number;
+  firstUsed: string;
+  lastUsed: string;
+  graduatedToLocal: boolean;
+}
+```
+
+</Accordion>
+
+<Accordion title="ExternalSkill">
+
+An external skill from the skills.sh registry.
+
+<ResponseField name="id" type="string" required>
+  Unique identifier in the registry
+</ResponseField>
+
+<ResponseField name="name" type="string" required>
+  Skill name
+</ResponseField>
+
+<ResponseField name="description" type="string" required>
+  Skill description
+</ResponseField>
+
+<ResponseField name="author" type="string" required>
+  Skill author
+</ResponseField>
+
+<ResponseField name="installCount" type="number" required>
+  Number of times this skill has been installed
+</ResponseField>
+
+<ResponseField name="tags" type="string[]" required>
+  Tags for categorization
+</ResponseField>
+
+<ResponseField name="sourceUrl" type="string" required>
+  URL to the skill source
+</ResponseField>
+
+<ResponseField name="compatibleAgents" type="string[]" required>
+  List of compatible coding agents
+</ResponseField>
+
+<ResponseField name="createdAt" type="string | null">
+  ISO-8601 timestamp of skill creation
+</ResponseField>
+
+<ResponseField name="updatedAt" type="string | null">
+  ISO-8601 timestamp of last update
+</ResponseField>
+
+```typescript
+interface ExternalSkill {
+  id: string;
+  name: string;
+  description: string;
+  author: string;
+  installCount: number;
+  tags: string[];
+  sourceUrl: string;
+  compatibleAgents: string[];
+  createdAt?: string | null;
+  updatedAt?: string | null;
+}
+```
+
+</Accordion>
+
+<Accordion title="SkillSuggestion">
+
+A suggested skill with context and confidence scoring.
+
+<ResponseField name="name" type="string" required>
+  Skill name
+</ResponseField>
+
+<ResponseField name="description" type="string" required>
+  Skill description
+</ResponseField>
+
+<ResponseField name="source" type="string" required>
+  Source: "local", "external", or "mental-hint"
+</ResponseField>
+
+<ResponseField name="confidence" type="number" required>
+  Confidence score for this suggestion (0-1)
+</ResponseField>
+
+<ResponseField name="tags" type="string[]" required>
+  Categorization tags
+</ResponseField>
+
+<ResponseField name="mentalContext" type="Record<string, unknown> | null">
+  Mental model context for the suggestion
+</ResponseField>
+
+<ResponseField name="patternMatch" type="Record<string, unknown> | null">
+  Pattern matching details
+</ResponseField>
+
+<ResponseField name="externalMetadata" type="Record<string, unknown> | null">
+  Metadata from external sources
+</ResponseField>
+
+<ResponseField name="adoption" type="SkillAdoption | null">
+  Adoption tracking if this skill has been used
+</ResponseField>
+
+```typescript
+interface SkillSuggestion {
+  name: string;
+  description: string;
+  source: string;
+  confidence: number;
+  tags: string[];
+  mentalContext?: Record<string, unknown> | null;
+  patternMatch?: Record<string, unknown> | null;
+  externalMetadata?: Record<string, unknown> | null;
+  adoption?: SkillAdoption | null;
+}
+```
+
+</Accordion>
+
+<Accordion title="SkillSearchResult">
+
+A single skill result from a provider search.
+
+<ResponseField name="id" type="string" required>
+  Unique identifier for the skill
+</ResponseField>
+
+<ResponseField name="name" type="string" required>
+  Skill name
+</ResponseField>
+
+<ResponseField name="description" type="string" required>
+  Skill description
+</ResponseField>
+
+<ResponseField name="source" type="string" required>
+  Provider ID: "skillssh", "local", "wellknown", etc.
+</ResponseField>
+
+<ResponseField name="confidence" type="number" required>
+  Confidence score for relevance (0-1)
+</ResponseField>
+
+<ResponseField name="author" type="string" required>
+  Skill author
+</ResponseField>
+
+<ResponseField name="tags" type="string[]" required>
+  Categorization tags
+</ResponseField>
+
+<ResponseField name="installCount" type="number" required>
+  Number of installs
+</ResponseField>
+
+<ResponseField name="sourceUrl" type="string" required>
+  URL to skill source
+</ResponseField>
+
+<ResponseField name="compatibleAgents" type="string[]" required>
+  Compatible coding agents
+</ResponseField>
+
+<ResponseField name="metadata" type="Record<string, unknown> | null">
+  Additional metadata from the provider
+</ResponseField>
+
+```typescript
+interface SkillSearchResult {
+  id: string;
+  name: string;
+  description: string;
+  source: string;
+  confidence: number;
+  author: string;
+  tags: string[];
+  installCount: number;
+  sourceUrl: string;
+  compatibleAgents: string[];
+  metadata?: Record<string, unknown> | null;
+}
+```
+
+</Accordion>
+
+---
+
+## Management Types
+
+<Accordion title="GraduationCandidate">
+
+Represents a skill eligible for graduation from external to local status.
+
+<ResponseField name="skillName" type="string" required>
+  Name of the skill
+</ResponseField>
+
+<ResponseField name="currentConfidence" type="number" required>
+  Current confidence score
+</ResponseField>
+
+<ResponseField name="usageCount" type="number" required>
+  Total number of uses
+</ResponseField>
+
+<ResponseField name="successCount" type="number" required>
+  Number of successful uses
+</ResponseField>
+
+<ResponseField name="successRate" type="number" required>
+  Calculated success rate (0-1)
+</ResponseField>
+
+<ResponseField name="firstUsed" type="string" required>
+  ISO-8601 timestamp of first use
+</ResponseField>
+
+<ResponseField name="lastUsed" type="string" required>
+  ISO-8601 timestamp of most recent use
+</ResponseField>
+
+<ResponseField name="source" type="string" required>
+  Original source: "external" or "mental-hint"
+</ResponseField>
+
+<ResponseField name="metadata" type="Record<string, unknown> | null">
+  Additional metadata about the candidate
+</ResponseField>
+
+```typescript
+interface GraduationCandidate {
+  skillName: string;
+  currentConfidence: number;
+  usageCount: number;
+  successCount: number;
+  successRate: number;
+  firstUsed: string;
+  lastUsed: string;
+  source: string;
+  metadata?: Record<string, unknown> | null;
+}
+```
+
+</Accordion>
+
+<Accordion title="LockedSkill">
+
+A skill entry in the lock file for version control.
+
+<ResponseField name="name" type="string" required>
+  Skill name
+</ResponseField>
+
+<ResponseField name="path" type="string" required>
+  File path to the skill
+</ResponseField>
+
+<ResponseField name="contentHash" type="string" required>
+  SHA-256 hash of skill content
+</ResponseField>
+
+<ResponseField name="source" type="string" required>
+  Source: "auto", "graduated", or "manual"
+</ResponseField>
+
+<ResponseField name="lockedAt" type="string" required>
+  ISO-8601 timestamp of when locked
+</ResponseField>
+
+<ResponseField name="metadata" type="Record<string, unknown>" required>
+  Additional metadata for the locked skill
+</ResponseField>
+
+```typescript
+interface LockedSkill {
+  name: string;
+  path: string;
+  contentHash: string;
+  source: string;
+  lockedAt: string;
+  metadata: Record<string, unknown>;
+}
+```
+
+</Accordion>
+
+<Accordion title="PublishStatus">
+
+Represents publishing status for a skill to skills.sh.
+
+<ResponseField name="skillName" type="string" required>
+  Name of the skill
+</ResponseField>
+
+<ResponseField name="published" type="boolean" required>
+  Whether the skill has been published
+</ResponseField>
+
+<ResponseField name="skillId" type="string | null">
+  Skill ID in the registry
+</ResponseField>
+
+<ResponseField name="publishedAt" type="string | null">
+  ISO-8601 timestamp of publication
+</ResponseField>
+
+<ResponseField name="lastSynced" type="string | null">
+  ISO-8601 timestamp of last sync
+</ResponseField>
+
+<ResponseField name="communityInstalls" type="number" required>
+  Number of community installs
+</ResponseField>
+
+<ResponseField name="communityRating" type="number | null">
+  Average community rating
+</ResponseField>
+
+<ResponseField name="externalUrl" type="string | null">
+  URL to the published skill
+</ResponseField>
+
+```typescript
+interface PublishStatus {
+  skillName: string;
+  published: boolean;
+  skillId?: string | null;
+  publishedAt?: string | null;
+  lastSynced?: string | null;
+  communityInstalls: number;
+  communityRating?: number | null;
+  externalUrl?: string | null;
+}
+```
+
+</Accordion>
+
+---
+
+## Configuration Types
+
+<Accordion title="Config">
+
+Full configuration for Auto-Skill system.
+
+<ResponseField name="detection" type="DetectionConfig" required>
+  Pattern detection configuration
+</ResponseField>
+
+<ResponseField name="agents" type="AgentSettings" required>
+  Multi-agent support settings
+</ResponseField>
+
+<ResponseField name="providers" type="ProviderSettings" required>
+  Skill provider configuration
+</ResponseField>
+
+<ResponseField name="dbPath" type="string | null" required>
+  Path to SQLite database, or null for default
+</ResponseField>
+
+<ResponseField name="skillsOutputDir" type="string | null" required>
+  Output directory for skills, or null for default
+</ResponseField>
+
+<ResponseField name="enabled" type="boolean" required>
+  Whether Auto-Skill is enabled
+</ResponseField>
+
+```typescript
+interface Config {
+  detection: DetectionConfig;
+  agents: AgentSettings;
+  providers: ProviderSettings;
+  dbPath: string | null;
+  skillsOutputDir: string | null;
+  enabled: boolean;
+}
+```
+
+</Accordion>
+
+<Accordion title="DetectionConfig">
+
+Configuration for pattern detection behavior.
+
+<ResponseField name="minOccurrences" type="number" required>
+  Minimum occurrences to detect a pattern
+</ResponseField>
+
+<ResponseField name="minSequenceLength" type="number" required>
+  Minimum length of tool sequence
+</ResponseField>
+
+<ResponseField name="maxSequenceLength" type="number" required>
+  Maximum length of tool sequence
+</ResponseField>
+
+<ResponseField name="lookbackDays" type="number" required>
+  How many days back to analyze
+</ResponseField>
+
+<ResponseField name="minConfidence" type="number" required>
+  Minimum confidence threshold (0-1)
+</ResponseField>
+
+<ResponseField name="ignoredTools" type="string[]" required>
+  List of tools to ignore in pattern detection
+</ResponseField>
+
+```typescript
+interface DetectionConfig {
+  minOccurrences: number;
+  minSequenceLength: number;
+  maxSequenceLength: number;
+  lookbackDays: number;
+  minConfidence: number;
+  ignoredTools: string[];
+}
+```
+
+</Accordion>
+
+<Accordion title="AgentSettings">
+
+Configuration for multi-agent support.
+
+<ResponseField name="autoDetect" type="boolean" required>
+  Whether to auto-detect coding agents
+</ResponseField>
+
+<ResponseField name="targetAgents" type="string[]" required>
+  List of target agent IDs
+</ResponseField>
+
+<ResponseField name="symlinkSkills" type="boolean" required>
+  Whether to symlink skills across agents
+</ResponseField>
+
+```typescript
+interface AgentSettings {
+  autoDetect: boolean;
+  targetAgents: string[];
+  symlinkSkills: boolean;
+}
+```
+
+</Accordion>
+
+<Accordion title="ProviderSettings">
+
+Configuration for skill providers.
+
+<ResponseField name="enabledProviders" type="string[]" required>
+  List of enabled provider IDs
+</ResponseField>
+
+<ResponseField name="wellknownDomains" type="string[]" required>
+  Domains to check for .well-known/skills endpoints
+</ResponseField>
+
+```typescript
+interface ProviderSettings {
+  enabledProviders: string[];
+  wellknownDomains: string[];
+}
+```
+
+</Accordion>
+
+<Accordion title="AgentConfig">
+
+Configuration for a known AI coding agent.
+
+<ResponseField name="id" type="string" required>
+  Agent identifier
+</ResponseField>
+
+<ResponseField name="name" type="string" required>
+  Agent display name
+</ResponseField>
+
+<ResponseField name="skillDir" type="string" required>
+  Directory where agent stores skills
+</ResponseField>
+
+<ResponseField name="envVar" type="string | null">
+  Environment variable for agent path
+</ResponseField>
+
+<ResponseField name="configFile" type="string | null">
+  Agent configuration file path
+</ResponseField>
+
+<ResponseField name="description" type="string" required>
+  Description of the agent
+</ResponseField>
+
+```typescript
+interface AgentConfig {
+  id: string;
+  name: string;
+  skillDir: string;
+  envVar?: string | null;
+  configFile?: string | null;
+  description: string;
+}
+```
+
+</Accordion>
+
+---
+
+## Store Types
+
+<Accordion title="SkillContent">
+
+Content-addressable skill content record.
+
+<ResponseField name="hash" type="string" required>
+  SHA-256 content hash
+</ResponseField>
+
+<ResponseField name="body" type="string" required>
+  Skill markdown body content
+</ResponseField>
+
+<ResponseField name="frontmatter" type="Record<string, unknown>" required>
+  YAML frontmatter metadata
+</ResponseField>
+
+<ResponseField name="createdAt" type="string" required>
+  ISO-8601 timestamp of creation
+</ResponseField>
+
+```typescript
+interface SkillContent {
+  hash: string;
+  body: string;
+  frontmatter: Record<string, unknown>;
+  createdAt: string;
+}
+```
+
+</Accordion>
+
+<Accordion title="SkillRecord">
+
+Skill metadata record in the index database.
+
+<ResponseField name="id" type="string" required>
+  ULID identifier
+</ResponseField>
+
+<ResponseField name="name" type="string" required>
+  Skill name
+</ResponseField>
+
+<ResponseField name="collection" type="string" required>
+  Collection name (e.g., "auto", "graduated")
+</ResponseField>
+
+<ResponseField name="filepath" type="string" required>
+  File path to the skill
+</ResponseField>
+
+<ResponseField name="hash" type="string" required>
+  Foreign key to SkillContent.hash
+</ResponseField>
+
+<ResponseField name="description" type="string" required>
+  Skill description
+</ResponseField>
+
+<ResponseField name="tags" type="string[]" required>
+  Categorization tags
+</ResponseField>
+
+<ResponseField name="confidence" type="number" required>
+  Confidence score (0-1)
+</ResponseField>
+
+<ResponseField name="agentType" type="string | null" required>
+  Target agent type, or null for cross-agent
+</ResponseField>
+
+<ResponseField name="active" type="boolean" required>
+  Whether the skill is active
+</ResponseField>
+
+<ResponseField name="sourceUrl" type="string" required>
+  Source URL or origin
+</ResponseField>
+
+<ResponseField name="author" type="string" required>
+  Skill author
+</ResponseField>
+
+<ResponseField name="createdAt" type="string" required>
+  ISO-8601 timestamp of creation
+</ResponseField>
+
+<ResponseField name="updatedAt" type="string" required>
+  ISO-8601 timestamp of last update
+</ResponseField>
+
+```typescript
+interface SkillRecord {
+  id: string;
+  name: string;
+  collection: string;
+  filepath: string;
+  hash: string;
+  description: string;
+  tags: string[];
+  confidence: number;
+  agentType: string | null;
+  active: boolean;
+  sourceUrl: string;
+  author: string;
+  createdAt: string;
+  updatedAt: string;
+}
+```
+
+</Accordion>
+
+<Accordion title="SearchResult">
+
+A skill search result with relevance scoring.
+
+<ResponseField name="score" type="number" required>
+  Relevance score for the search query
+</ResponseField>
+
+Extends all fields from `SkillRecord`.
+
+```typescript
+interface SearchResult extends SkillRecord {
+  score: number;
+}
+```
+
+</Accordion>
+
+<Accordion title="CollectionInfo">
+
+Information about a skill collection.
+
+<ResponseField name="name" type="string" required>
+  Collection name
+</ResponseField>
+
+<ResponseField name="count" type="number" required>
+  Number of skills in the collection
+</ResponseField>
+
+<ResponseField name="avgConfidence" type="number" required>
+  Average confidence score across skills
+</ResponseField>
+
+```typescript
+interface CollectionInfo {
+  name: string;
+  count: number;
+  avgConfidence: number;
+}
+```
+
+</Accordion>
+
+<Accordion title="SearchOptions">
+
+Options for searching the skill store.
+
+<ResponseField name="collection" type="string">
+  Filter by collection name
+</ResponseField>
+
+<ResponseField name="limit" type="number">
+  Maximum number of results to return
+</ResponseField>
+
+<ResponseField name="minScore" type="number">
+  Minimum relevance score threshold
+</ResponseField>
+
+<ResponseField name="activeOnly" type="boolean">
+  Only return active skills
+</ResponseField>
+
+```typescript
+interface SearchOptions {
+  collection?: string;
+  limit?: number;
+  minScore?: number;
+  activeOnly?: boolean;
+}
+```
+
+</Accordion>
+
+<Accordion title="SkillStore">
+
+Interface for the content-addressable skill store.
+
+```typescript
+interface SkillStore {
+  // Content operations
+  insertContent(body: string, frontmatter: Record<string, unknown>): string;
+  getContent(hash: string): SkillContent | null;
+
+  // Skill CRUD operations
+  insertSkill(record: Omit<SkillRecord, "id" | "createdAt" | "updatedAt">): string;
+  updateSkill(id: string, updates: Partial<SkillRecord>): void;
+  deactivateSkill(id: string): void;
+
+  // Query operations
+  getSkill(id: string): SkillRecord | null;
+  getSkillByHash(hash: string): SkillRecord | null;
+  listSkills(collection?: string, activeOnly?: boolean): SkillRecord[];
+  searchSkills(query: string, options?: SearchOptions): SearchResult[];
+
+  // Maintenance operations
+  getCollectionStats(): CollectionInfo[];
+  vacuumDatabase(): void;
+  cleanupOrphanedContent(): number;
+}
+```
+
+**Methods:**
+
+- `insertContent()` - Insert skill content, returns SHA-256 hash
+- `getContent()` - Retrieve content by hash
+- `insertSkill()` - Insert skill metadata, returns ULID
+- `updateSkill()` - Update skill metadata fields
+- `deactivateSkill()` - Mark skill as inactive
+- `getSkill()` - Get skill by ID
+- `getSkillByHash()` - Get skill by content hash
+- `listSkills()` - List skills with optional filters
+- `searchSkills()` - Full-text search with relevance scoring
+- `getCollectionStats()` - Get statistics for all collections
+- `vacuumDatabase()` - Optimize database storage
+- `cleanupOrphanedContent()` - Remove unreferenced content, returns count
+
+</Accordion>
+
+---
+
+## Validation Types
+
+<Accordion title="SpecViolation">
+
+A single spec validation violation.
+
+<ResponseField name="field" type="string" required>
+  Field that has the violation
+</ResponseField>
+
+<ResponseField name="message" type="string" required>
+  Description of the violation
+</ResponseField>
+
+<ResponseField name="severity" type="'error' | 'warning'" required>
+  Severity level of the violation
+</ResponseField>
+
+```typescript
+interface SpecViolation {
+  field: string;
+  message: string;
+  severity: "error" | "warning";
+}
+```
+
+</Accordion>
+
+<Accordion title="SpecValidationResult">
+
+Result of validating a skill against the spec.
+
+<ResponseField name="violations" type="SpecViolation[]" required>
+  All violations found
+</ResponseField>
+
+<ResponseField name="isValid" type="boolean" required>
+  Whether the skill passes validation
+</ResponseField>
+
+<ResponseField name="errors" type="SpecViolation[]" required>
+  Error-level violations
+</ResponseField>
+
+<ResponseField name="warnings" type="SpecViolation[]" required>
+  Warning-level violations
+</ResponseField>
+
+```typescript
+interface SpecValidationResult {
+  violations: SpecViolation[];
+  isValid: boolean;
+  errors: SpecViolation[];
+  warnings: SpecViolation[];
+}
+```
+
+</Accordion>
+
+---
+
+## Statistics Types
+
+<Accordion title="EventStoreStats">
+
+Statistics from the event store database.
+
+<ResponseField name="totalEvents" type="number" required>
+  Total number of tool events
+</ResponseField>
+
+<ResponseField name="uniqueSessions" type="number" required>
+  Number of unique sessions
+</ResponseField>
+
+<ResponseField name="uniqueProjects" type="number" required>
+  Number of unique projects
+</ResponseField>
+
+<ResponseField name="topTools" type="Array<{ tool: string; count: number }>" required>
+  Most frequently used tools
+</ResponseField>
+
+```typescript
+interface EventStoreStats {
+  totalEvents: number;
+  uniqueSessions: number;
+  uniqueProjects: number;
+  topTools: Array<{ tool: string; count: number }>;
+}
+```
+
+</Accordion>
+
+<Accordion title="SkillTrackerStats">
+
+Statistics from the skill tracker.
+
+<ResponseField name="total_skills" type="number" required>
+  Total number of tracked skills
+</ResponseField>
+
+<ResponseField name="avg_confidence" type="number" required>
+  Average confidence score across all skills
+</ResponseField>
+
+<ResponseField name="graduated_count" type="number" required>
+  Number of graduated skills
+</ResponseField>
+
+<ResponseField name="total_usage" type="number" required>
+  Total usage count across all skills
+</ResponseField>
+
+<ResponseField name="by_source" type="Record<string, number>" required>
+  Breakdown of skills by source type
+</ResponseField>
+
+```typescript
+interface SkillTrackerStats {
+  total_skills: number;
+  avg_confidence: number;
+  graduated_count: number;
+  total_usage: number;
+  by_source: Record<string, number>;
+}
+```
+
+</Accordion>
+
+<Accordion title="EffectivenessReport">
+
+Report on skill effectiveness and performance.
+
+<ResponseField name="skillName" type="string" required>
+  Name of the skill
+</ResponseField>
+
+<ResponseField name="usageCount" type="number" required>
+  Number of times used
+</ResponseField>
+
+<ResponseField name="successRate" type="number" required>
+  Success rate (0-1)
+</ResponseField>
+
+<ResponseField name="avgConfidence" type="number" required>
+  Average confidence score
+</ResponseField>
+
+<ResponseField name="trend" type="'improving' | 'stable' | 'declining'" required>
+  Performance trend over time
+</ResponseField>
+
+<ResponseField name="recommendations" type="string[]" required>
+  Recommendations for improving the skill
+</ResponseField>
+
+```typescript
+interface EffectivenessReport {
+  skillName: string;
+  usageCount: number;
+  successRate: number;
+  avgConfidence: number;
+  trend: "improving" | "stable" | "declining";
+  recommendations: string[];
+}
+```
+
+</Accordion>
+
+---
+
+## Utility Types
+
+<Accordion title="OutputFormat">
+
+Output format for CLI rendering.
+
+```typescript
+type OutputFormat = "json" | "csv" | "md" | "cli";
+```
+
+**Values:**
+- `json` - JSON format
+- `csv` - Comma-separated values
+- `md` - Markdown format
+- `cli` - Human-readable CLI format
+
+</Accordion>
+
+---
+
+## Type Imports
+
+All types are exported from a single module:
+
+```typescript
+import {
+  // Event types
+  ToolEvent,
+  TelemetryEvent,
+  
+  // Pattern types
+  DetectedPattern,
+  SequenceMatch,
+  DesignPattern,
+  PatternContext,
+  ProblemSolvingPattern,
+  
+  // Session types
+  ConversationTurn,
+  SessionContext,
+  
+  // Skill types
+  SkillCandidate,
+  SkillAdoption,
+  ExternalSkill,
+  SkillSuggestion,
+  SkillSearchResult,
+  
+  // Management types
+  GraduationCandidate,
+  LockedSkill,
+  PublishStatus,
+  
+  // Configuration types
+  Config,
+  DetectionConfig,
+  AgentSettings,
+  ProviderSettings,
+  AgentConfig,
+  
+  // Store types
+  SkillContent,
+  SkillRecord,
+  SearchResult,
+  CollectionInfo,
+  SearchOptions,
+  SkillStore,
+  
+  // Validation types
+  SpecViolation,
+  SpecValidationResult,
+  
+  // Statistics types
+  EventStoreStats,
+  SkillTrackerStats,
+  EffectivenessReport,
+  
+  // Utility types
+  OutputFormat,
+} from '@auto-skill/types';
+```

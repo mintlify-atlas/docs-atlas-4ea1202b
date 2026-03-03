@@ -1,0 +1,458 @@
+---
+title: Lock File
+description: SHA-256 integrity verification for installed skills
+icon: lock
+---
+
+## Overview
+
+Auto-Skill maintains a **lock file** (`skills.lock.json`) that tracks installed skills with SHA-256 content hashes for integrity verification. This ensures skills haven't been tampered with and provides a reproducible installation state.
+
+<Note>
+**Lock File Location:** `~/.claude/auto-skill/skills.lock.json`
+</Note>
+
+## Lock File Structure
+
+```json
+{
+  "version": 5,
+  "updated_at": "2024-03-15T10:30:00Z",
+  "skills": {
+    "react-testing": {
+      "name": "react-testing",
+      "path": "/home/user/.claude/skills/auto/react-testing.md",
+      "contentHash": "a3c8f9d2e1b4567890abcdef1234567890abcdef1234567890abcdef12345678",
+      "source": "auto",
+      "lockedAt": "2024-03-15T08:00:00Z",
+      "metadata": {
+        "author": "Vercel",
+        "tags": ["react", "testing"],
+        "graduated": true
+      }
+    }
+  }
+}
+```
+
+### Fields
+
+<ResponseField name="version" type="number">
+  Version counter, incremented on each save. Tracks lock file changes.
+</ResponseField>
+
+<ResponseField name="updated_at" type="string">
+  ISO-8601 timestamp of last update.
+</ResponseField>
+
+<ResponseField name="skills" type="Record<string, LockedSkill>">
+  Map of skill name to `LockedSkill` entries.
+</ResponseField>
+
+## LockedSkill Structure
+
+```typescript
+export interface LockedSkill {
+  name: string;
+  path: string; // Absolute path to SKILL.md
+  contentHash: string; // SHA-256 hex
+  source: string; // "auto" | "external" | "local"
+  lockedAt: string; // ISO-8601
+  metadata: Record<string, unknown>;
+}
+```
+
+<CodeGroup>
+```typescript src/core/lock-file.ts
+import type { LockedSkill } from "../types";
+
+interface LockFileData {
+  version: number;
+  updated_at: string;
+  skills: Record<string, LockedSkill>;
+}
+```
+</CodeGroup>
+
+## Integrity Verification
+
+The lock file uses **SHA-256 hashing** to verify skill content hasn't been modified:
+
+<CodeGroup>
+```typescript src/core/lock-file.ts
+import { createHash } from "node:crypto";
+
+function hashContent(content: string): string {
+  return createHash("sha256").update(content, "utf8").digest("hex");
+}
+```
+</CodeGroup>
+
+### Verification Process
+
+<Steps>
+  <Step title="Read Skill File">
+    Read the current SKILL.md content from disk
+  </Step>
+  <Step title="Hash Content">
+    Compute SHA-256 hash of the content
+  </Step>
+  <Step title="Compare">
+    Compare computed hash with locked hash
+  </Step>
+  <Step title="Result">
+    Return `true` if hashes match, `false` if tampered
+  </Step>
+</Steps>
+
+<CodeGroup>
+```typescript src/core/lock-file.ts
+verifyIntegrity(name: string, content: string): boolean {
+  const skill = this.getSkill(name);
+  if (!skill) return false;
+  return skill.contentHash === hashContent(content);
+}
+```
+</CodeGroup>
+
+## Usage
+
+### Create Lock File
+
+```typescript
+import { createLockFile } from "auto-skill";
+
+const lock = createLockFile();
+lock.load();
+
+console.log(`Lock file version: ${lock.version}`);
+console.log(`Skills tracked: ${lock.skillCount}`);
+```
+
+### Add a Skill
+
+```typescript
+import fs from "fs";
+
+const skillPath = "/home/user/.claude/skills/auto/react-testing.md";
+const content = fs.readFileSync(skillPath, "utf-8");
+
+lock.addSkill(
+  "react-testing",
+  skillPath,
+  content,
+  "auto",
+  {
+    author: "Vercel",
+    tags: ["react", "testing"],
+    graduated: true,
+  }
+);
+
+lock.save();
+
+console.log("✅ Skill locked");
+```
+
+### Verify Integrity
+
+```typescript
+const skillPath = "/home/user/.claude/skills/auto/react-testing.md";
+const content = fs.readFileSync(skillPath, "utf-8");
+
+const isValid = lock.verifyIntegrity("react-testing", content);
+
+if (isValid) {
+  console.log("✅ Skill integrity verified");
+} else {
+  console.log("❌ Skill has been tampered with!");
+}
+```
+
+### Verify All Skills
+
+```typescript
+const results = lock.verifyAll();
+
+for (const [name, isValid] of Object.entries(results)) {
+  if (isValid) {
+    console.log(`✅ ${name}`);
+  } else {
+    console.log(`❌ ${name} - TAMPERED OR MISSING`);
+  }
+}
+```
+
+<Accordion title="Output Example">
+```
+✅ react-testing
+✅ nextjs-deployment
+❌ typescript-strict - TAMPERED OR MISSING
+✅ jest-patterns
+```
+</Accordion>
+
+### List Locked Skills
+
+```typescript
+const skills = lock.listSkills();
+
+console.log(`Locked Skills (${skills.length}):\n`);
+
+for (const skill of skills) {
+  console.log(`- ${skill.name}`);
+  console.log(`  Path: ${skill.path}`);
+  console.log(`  Source: ${skill.source}`);
+  console.log(`  Locked: ${skill.lockedAt}`);
+  console.log(`  Hash: ${skill.contentHash.slice(0, 16)}...`);
+}
+```
+
+### Get Specific Skill
+
+```typescript
+const skill = lock.getSkill("react-testing");
+
+if (skill) {
+  console.log(`Name: ${skill.name}`);
+  console.log(`Path: ${skill.path}`);
+  console.log(`Hash: ${skill.contentHash}`);
+  console.log(`Metadata:`, skill.metadata);
+} else {
+  console.log("Skill not found in lock file");
+}
+```
+
+### Remove a Skill
+
+```typescript
+const removed = lock.removeSkill("react-testing");
+
+if (removed) {
+  lock.save();
+  console.log("✅ Skill removed from lock file");
+} else {
+  console.log("❌ Skill not found");
+}
+```
+
+## Atomic Writes
+
+The lock file uses **atomic writes** to prevent corruption:
+
+<CodeGroup>
+```typescript src/core/lock-file.ts
+import { writeFileAtomic } from "../util/atomic-write";
+
+save(): void {
+  this.data.version = (this.data.version ?? 0) + 1;
+  this.data.updated_at = new Date().toISOString();
+  writeFileAtomic(this.path, JSON.stringify(this.data, null, 2));
+}
+```
+</CodeGroup>
+
+<Accordion title="writeFileAtomic Implementation">
+```typescript
+import fs from "fs";
+import path from "path";
+
+export function writeFileAtomic(filePath: string, content: string): void {
+  const dir = path.dirname(filePath);
+  fs.mkdirSync(dir, { recursive: true });
+
+  const tempPath = `${filePath}.tmp`;
+  fs.writeFileSync(tempPath, content, "utf-8");
+  fs.renameSync(tempPath, filePath);
+}
+```
+
+Atomic writes ensure the lock file is never left in a corrupted state, even if the process crashes during writing.
+</Accordion>
+
+## API Reference
+
+### createLockFile(lockFilePath?)
+
+Factory function to create a LockFile instance.
+
+<ParamField path="lockFilePath" type="string" optional>
+  Path to the lock file.
+  
+  **Default:** `~/.claude/auto-skill/skills.lock.json`
+</ParamField>
+
+### LockFile Class
+
+<ResponseField name="path" type="string" readonly>
+  Absolute path to the lock file.
+</ResponseField>
+
+<ResponseField name="version" type="number" readonly>
+  Current version counter.
+</ResponseField>
+
+<ResponseField name="skillCount" type="number" readonly>
+  Number of skills in the lock file.
+</ResponseField>
+
+<ResponseField name="load" type="() => this">
+  Load the lock file from disk.
+  
+  **Returns:** `this` (for chaining)
+</ResponseField>
+
+<ResponseField name="save" type="() => void">
+  Save the lock file atomically.
+  
+  Increments version counter on each save.
+</ResponseField>
+
+<ResponseField name="addSkill" type="(name, skillPath, content, source?, metadata?) => void">
+  Add or update a skill in the lock file.
+
+  **Parameters:**
+  - `name: string` - Skill name
+  - `skillPath: string` - Path to SKILL.md file
+  - `content: string` - SKILL.md content (for hashing)
+  - `source?: string` - Source of the skill (default: "auto")
+  - `metadata?: Record<string, unknown>` - Optional metadata
+</ResponseField>
+
+<ResponseField name="removeSkill" type="(name) => boolean">
+  Remove a skill from the lock file.
+
+  **Returns:** `true` if removed, `false` if not found
+</ResponseField>
+
+<ResponseField name="getSkill" type="(name) => LockedSkill | undefined">
+  Get a locked skill by name.
+</ResponseField>
+
+<ResponseField name="listSkills" type="() => LockedSkill[]">
+  List all locked skills.
+</ResponseField>
+
+<ResponseField name="verifyIntegrity" type="(name, content) => boolean">
+  Verify a skill's content matches its locked hash.
+
+  **Parameters:**
+  - `name: string` - Skill name
+  - `content: string` - Current SKILL.md content
+
+  **Returns:** `true` if content matches, `false` if tampered or missing
+</ResponseField>
+
+<ResponseField name="verifyAll" type="(skillsDir?) => Record<string, boolean>">
+  Verify integrity of all locked skills.
+
+  **Parameters:**
+  - `skillsDir?: string` - Root directory containing skills (optional)
+
+  **Returns:** Map of skill name to verification result
+</ResponseField>
+
+## CLI Commands
+
+### Lock Current Skills
+
+```bash
+npx auto-skill lock
+```
+
+Scans `~/.claude/skills/auto/` and adds all skills to the lock file.
+
+### Verify Integrity
+
+```bash
+npx auto-skill lock verify
+```
+
+<Accordion title="Output Example">
+```
+Verifying integrity of 4 skills...
+
+✅ react-testing
+✅ nextjs-deployment
+❌ typescript-strict - HASH MISMATCH
+✅ jest-patterns
+
+Results: 3 verified, 1 failed
+```
+</Accordion>
+
+### View Lock File
+
+```bash
+npx auto-skill lock show
+```
+
+### Update Hashes
+
+```bash
+npx auto-skill lock update
+```
+
+Recalculates hashes for all locked skills (useful after intentional modifications).
+
+## Best Practices
+
+<AccordionGroup>
+  <Accordion title="Lock after skill generation">
+    Always lock newly generated or graduated skills to track their initial state.
+  </Accordion>
+
+  <Accordion title="Verify before using external skills">
+    Before using a skill from an external source, verify its integrity against the lock file.
+  </Accordion>
+
+  <Accordion title="Commit lock file to version control">
+    If your project uses Auto-Skill, commit `skills.lock.json` to Git to ensure reproducible skill installations across your team.
+  </Accordion>
+
+  <Accordion title="Update hashes after intentional edits">
+    If you manually edit a skill file, run `npx auto-skill lock update` to update the lock file with new hashes.
+  </Accordion>
+</AccordionGroup>
+
+## Integration with Multi-Agent
+
+When creating symlinks for multi-agent support, the lock file tracks the canonical source:
+
+```typescript
+import { createAgentRegistry, createLockFile } from "auto-skill";
+
+const registry = createAgentRegistry();
+const lock = createLockFile().load();
+
+const skillPath = "~/.claude/skills/auto/react-testing.md";
+const content = fs.readFileSync(skillPath, "utf-8");
+
+// Lock the canonical skill
+lock.addSkill("react-testing", skillPath, content);
+lock.save();
+
+// Create symlinks for other agents
+const links = registry.createSkillSymlinks(
+  skillPath,
+  "react-testing",
+  "claude-code"
+);
+
+console.log(`Created ${links.length} symlinks`);
+```
+
+<Tip>
+The lock file only tracks the canonical skill file, not the symlinks. This ensures integrity verification checks the original source.
+</Tip>
+
+## See Also
+
+<CardGroup cols={2}>
+  <Card title="Multi-Agent Support" icon="users" href="/features/multi-agent-support">
+    Cross-agent skill sharing
+  </Card>
+  <Card title="Skill Graduation" icon="graduation-cap" href="/features/skill-graduation">
+    Promote external skills to local
+  </Card>
+</CardGroup>

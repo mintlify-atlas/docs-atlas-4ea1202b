@@ -1,0 +1,576 @@
+---
+title: 'Configuration Reference'
+description: 'Complete reference for Auto-Skill configuration options'
+icon: 'gear'
+---
+
+Auto-Skill is designed to work out-of-the-box with sensible defaults, but provides extensive configuration options for customization.
+
+## Configuration Structure
+
+Configuration is defined by the `Config` interface:
+
+```typescript Config Interface
+export interface Config {
+  detection: DetectionConfig;        // Pattern detection settings
+  agents: AgentSettings;             // Multi-agent configuration
+  providers: ProviderSettings;       // Skill provider configuration
+  dbPath: string | null;             // Custom database path
+  skillsOutputDir: string | null;    // Custom skills output directory
+  enabled: boolean;                  // Master enable/disable switch
+}
+```
+
+## Detection Configuration
+
+Controls how patterns are detected and filtered:
+
+```typescript DetectionConfig
+export interface DetectionConfig {
+  minOccurrences: number;        // Minimum pattern repetitions (default: 3)
+  minSequenceLength: number;     // Minimum tools in sequence (default: 2)
+  maxSequenceLength: number;     // Maximum tools in sequence (default: 10)
+  lookbackDays: number;          // Analysis window in days (default: 7)
+  minConfidence: number;         // Minimum confidence score (default: 0.7)
+  ignoredTools: string[];        // Tools to exclude (default: ['AskUserQuestion'])
+}
+```
+
+### Default Detection Config
+
+```typescript
+{
+  minOccurrences: 3,
+  minSequenceLength: 2,
+  maxSequenceLength: 10,
+  lookbackDays: 7,
+  minConfidence: 0.7,
+  ignoredTools: ['AskUserQuestion']
+}
+```
+
+<Accordion title="Detection Config Examples">
+  <Tabs>
+    <Tab title="Aggressive Detection">
+      Detect patterns more aggressively (more noise, faster learning):
+      
+      ```yaml
+      detection:
+        min_occurrences: 2
+        min_confidence: 0.6
+        lookback_days: 14
+      ```
+    </Tab>
+    
+    <Tab title="Conservative Detection">
+      Only high-confidence, well-established patterns:
+      
+      ```yaml
+      detection:
+        min_occurrences: 5
+        min_confidence: 0.85
+        lookback_days: 7
+      ```
+    </Tab>
+    
+    <Tab title="Long Workflows">
+      Detect longer, more complex patterns:
+      
+      ```yaml
+      detection:
+        min_sequence_length: 3
+        max_sequence_length: 15
+      ```
+    </Tab>
+    
+    <Tab title="Ignore Noisy Tools">
+      Exclude tools that don't represent meaningful patterns:
+      
+      ```yaml
+      detection:
+        ignored_tools:
+          - AskUserQuestion
+          - WebFetch
+          - Task
+          - TodoWrite
+          - Read  # If you want to focus on actions, not reads
+      ```
+    </Tab>
+  </Tabs>
+</Accordion>
+
+## Agent Settings
+
+Configures multi-agent support and skill sharing:
+
+```typescript AgentSettings
+export interface AgentSettings {
+  autoDetect: boolean;       // Auto-detect current agent (default: true)
+  targetAgents: string[];    // Agents to share skills with (default: [])
+  symlinkSkills: boolean;    // Use symlinks for cross-agent sharing (default: true)
+}
+```
+
+### Default Agent Settings
+
+```typescript
+{
+  autoDetect: true,
+  targetAgents: [],
+  symlinkSkills: true
+}
+```
+
+### Agent Configuration Examples
+
+<CodeGroup>
+
+```yaml Auto-Detect (Default)
+agents:
+  auto_detect: true
+  symlink_skills: true
+```
+
+```yaml Explicit Agents
+agents:
+  auto_detect: false
+  target_agents:
+    - claude
+    - cursor
+    - aider
+  symlink_skills: true
+```
+
+```yaml No Symlinks
+agents:
+  auto_detect: true
+  symlink_skills: false
+  # Skills won't be shared across agents
+```
+
+</CodeGroup>
+
+<Info>
+  When `symlinkSkills: true`, Auto-Skill creates symlinks from `~/.claude/skills/auto/` to other agents' skill directories (e.g., `~/.cursor/skills/auto/`).
+</Info>
+
+## Provider Settings
+
+Configures skill discovery sources:
+
+```typescript ProviderSettings
+export interface ProviderSettings {
+  enabledProviders: string[];    // Active providers (default: ['skillssh'])
+  wellknownDomains: string[];    // Domains for RFC 8615 discovery (default: [])
+}
+```
+
+### Default Provider Settings
+
+```typescript
+{
+  enabledProviders: ['skillssh'],
+  wellknownDomains: []
+}
+```
+
+### Provider Configuration Examples
+
+<CodeGroup>
+
+```yaml All Providers
+providers:
+  enabled_providers:
+    - local
+    - skillssh
+    - wellknown
+  wellknown_domains:
+    - company.internal
+    - skills.example.com
+```
+
+```yaml Local Only
+providers:
+  enabled_providers:
+    - local
+  # No external skill discovery
+```
+
+```yaml Skills.sh Only
+providers:
+  enabled_providers:
+    - skillssh
+  # External discovery, no local or well-known
+```
+
+```yaml Enterprise Setup
+providers:
+  enabled_providers:
+    - local
+    - wellknown
+  wellknown_domains:
+    - skills.corp.internal
+    - devtools.company.com
+  # Use internal skill registries only
+```
+
+</CodeGroup>
+
+## Custom Paths
+
+Override default storage locations:
+
+```typescript Custom Paths
+{
+  dbPath: '/custom/path/events.db',
+  skillsOutputDir: '/custom/path/skills'
+}
+```
+
+### Default Paths
+
+| Setting | Default | Description |
+|---------|---------|-------------|
+| `dbPath` | `~/.claude/auto-skill/events.db` | SQLite event database |
+| `skillsOutputDir` | `~/.claude/skills/auto/` | Generated skills directory |
+
+<Warning>
+  Custom paths must be absolute. Relative paths will cause errors.
+</Warning>
+
+## Master Enable/Disable
+
+Disable Auto-Skill entirely:
+
+```yaml Disable Auto-Skill
+---
+enabled: false
+---
+```
+
+<Info>
+  When disabled, hooks will exit immediately without recording events or analyzing patterns.
+</Info>
+
+## Configuration File
+
+Create `.claude/auto-skill.local.md` in your project root:
+
+```markdown .claude/auto-skill.local.md
+---
+detection:
+  min_occurrences: 5
+  min_confidence: 0.8
+  ignored_tools:
+    - AskUserQuestion
+    - WebFetch
+
+agents:
+  auto_detect: true
+  target_agents:
+    - claude
+    - cursor
+  symlink_skills: true
+
+providers:
+  enabled_providers:
+    - local
+    - skillssh
+  wellknown_domains:
+    - company.internal
+
+enabled: true
+---
+
+# Auto-Skill Configuration
+
+This file customizes Auto-Skill for this project.
+
+## Notes
+
+- We use aggressive detection (5 occurrences) because this is a mature project
+- Skills are shared between Claude and Cursor
+- We use both local and Skills.sh providers
+```
+
+<Steps>
+  <Step title="Create Directory">
+    ```bash
+    mkdir -p .claude
+    ```
+  </Step>
+  
+  <Step title="Create Config File">
+    ```bash
+    touch .claude/auto-skill.local.md
+    ```
+  </Step>
+  
+  <Step title="Add YAML Frontmatter">
+    Edit the file and add configuration in YAML frontmatter (between `---` markers).
+  </Step>
+  
+  <Step title="Load Config">
+    Auto-Skill automatically loads the config when running in this project.
+  </Step>
+</Steps>
+
+## Loading Configuration
+
+```typescript Loading Config
+import { loadConfig } from '@matrixy/auto-skill';
+
+// Load default config
+const defaultConfig = loadConfig();
+
+// Load config with project overrides
+const projectConfig = loadConfig('/path/to/project');
+
+console.log(projectConfig.detection.minOccurrences); // From .local.md or default
+```
+
+### Configuration Merging
+
+<Tabs>
+  <Tab title="Merge Behavior">
+    Configuration is merged with the following precedence:
+    
+    1. **Project-local config** (`.claude/auto-skill.local.md`)
+    2. **Default config** (built-in defaults)
+    
+    Only fields present in the local config override defaults. Missing fields use defaults.
+  </Tab>
+  
+  <Tab title="Example">
+    **Default:**
+    ```typescript
+    {
+      detection: { minOccurrences: 3, minConfidence: 0.7 },
+      agents: { autoDetect: true },
+      providers: { enabledProviders: ['skillssh'] }
+    }
+    ```
+    
+    **Local config:**
+    ```yaml
+    detection:
+      min_occurrences: 5
+    ```
+    
+    **Merged result:**
+    ```typescript
+    {
+      detection: { minOccurrences: 5, minConfidence: 0.7 },
+      agents: { autoDetect: true },
+      providers: { enabledProviders: ['skillssh'] }
+    }
+    ```
+  </Tab>
+</Tabs>
+
+## Environment Variables
+
+Some settings can be controlled via environment variables:
+
+| Variable | Purpose | Example |
+|----------|---------|----------|
+| `AUTO_SKILL_NO_TELEMETRY` | Disable telemetry | `export AUTO_SKILL_NO_TELEMETRY=1` |
+| `DO_NOT_TRACK` | Disable telemetry | `export DO_NOT_TRACK=1` |
+| `GITHUB_TOKEN` | Skills.sh API auth | `export GITHUB_TOKEN=ghp_xxx` |
+| `AUTO_SKILL_DB_PATH` | Custom database path | `export AUTO_SKILL_DB_PATH=/tmp/events.db` |
+| `AUTO_SKILL_SKILLS_DIR` | Custom skills directory | `export AUTO_SKILL_SKILLS_DIR=~/my-skills` |
+
+<Note>
+  Environment variables take precedence over configuration file settings.
+</Note>
+
+## Complete Example
+
+```markdown .claude/auto-skill.local.md
+---
+# Pattern Detection
+detection:
+  min_occurrences: 4
+  min_sequence_length: 2
+  max_sequence_length: 12
+  lookback_days: 14
+  min_confidence: 0.75
+  ignored_tools:
+    - AskUserQuestion
+    - WebFetch
+    - Task
+    - TodoWrite
+
+# Multi-Agent Support
+agents:
+  auto_detect: true
+  target_agents:
+    - claude
+    - cursor
+    - aider
+  symlink_skills: true
+
+# Skill Providers
+providers:
+  enabled_providers:
+    - local
+    - skillssh
+    - wellknown
+  wellknown_domains:
+    - skills.company.internal
+    - devtools.acme.com
+
+# Custom Paths (optional)
+# db_path: /custom/path/events.db
+# skills_output_dir: /custom/path/skills
+
+# Master Switch
+enabled: true
+---
+
+# Auto-Skill Configuration for MyProject
+
+This project uses Auto-Skill with custom settings optimized for our workflow.
+
+## Rationale
+
+- **4 occurrences minimum**: We have high code reuse, so 3 was too noisy
+- **14-day lookback**: Team works on features for 1-2 weeks
+- **75% confidence**: We prefer quality over quantity
+- **Multi-agent**: Team uses Claude, Cursor, and Aider
+- **Internal registry**: We have company-approved skills at skills.company.internal
+
+## Maintenance
+
+Update this config as team workflow evolves. Commit to version control.
+```
+
+## CLI Configuration Commands
+
+```bash CLI Commands
+# Initialize config file
+auto-skill init
+
+# Show current config
+auto-skill config show
+
+# Validate config file
+auto-skill config validate
+
+# Set a config value
+auto-skill config set detection.min_occurrences 5
+
+# Get a config value
+auto-skill config get detection.min_confidence
+```
+
+<Warning>
+  CLI config commands are planned for v6.0. Currently, you must edit `.claude/auto-skill.local.md` manually.
+</Warning>
+
+## Configuration Best Practices
+
+<AccordionGroup>
+  <Accordion title="Commit to Version Control">
+    Check `.claude/auto-skill.local.md` into Git so the entire team uses consistent settings:
+    
+    ```bash
+    git add .claude/auto-skill.local.md
+    git commit -m "Add Auto-Skill configuration"
+    ```
+  </Accordion>
+  
+  <Accordion title="Document Your Choices">
+    Use the markdown body to explain **why** you chose specific settings:
+    
+    ```markdown
+    ---
+    detection:
+      min_occurrences: 5
+    ---
+    
+    # Why 5 occurrences?
+    
+    Our team is small and patterns repeat less frequently.
+    3 occurrences led to too many false positives.
+    ```
+  </Accordion>
+  
+  <Accordion title="Start Conservative">
+    Begin with higher thresholds and relax them if needed:
+    
+    ```yaml
+    detection:
+      min_occurrences: 5
+      min_confidence: 0.8
+    ```
+    
+    It's easier to lower thresholds than to deal with noise.
+  </Accordion>
+  
+  <Accordion title="Project-Specific Settings">
+    Different projects may need different configs:
+    
+    - **New projects**: Aggressive detection to bootstrap skills
+    - **Mature projects**: Conservative detection, patterns are established
+    - **Experiments**: Disable Auto-Skill entirely (`enabled: false`)
+  </Accordion>
+</AccordionGroup>
+
+## Troubleshooting
+
+<AccordionGroup>
+  <Accordion title="Config file not being loaded">
+    **Check:**
+    - File is named exactly `.claude/auto-skill.local.md`
+    - File is in the project root (same directory as `.git/`)
+    - YAML frontmatter is valid (use `---` markers)
+    - Field names use snake_case (`min_occurrences`, not `minOccurrences`)
+    
+    **Debug:**
+    ```typescript
+    import { loadConfig, parseYamlFrontmatter } from '@matrixy/auto-skill';
+    import fs from 'node:fs';
+    
+    const content = fs.readFileSync('.claude/auto-skill.local.md', 'utf-8');
+    const frontmatter = parseYamlFrontmatter(content);
+    console.log(frontmatter);
+    ```
+  </Accordion>
+  
+  <Accordion title="Patterns not being detected">
+    **Possible causes:**
+    - `minOccurrences` too high (lower to 2-3)
+    - `minConfidence` too high (lower to 0.6)
+    - `lookbackDays` too short (increase to 14-30)
+    - Tools in sequence are in `ignoredTools` list
+    - Not enough sessions recorded yet
+    
+    **Check:**
+    ```bash
+    auto-skill stats
+    ```
+  </Accordion>
+  
+  <Accordion title="Too many false positives">
+    **Solutions:**
+    - Increase `minOccurrences` to 5-7
+    - Increase `minConfidence` to 0.8-0.85
+    - Add noisy tools to `ignoredTools`
+    - Decrease `maxSequenceLength` to 6-8
+  </Accordion>
+</AccordionGroup>
+
+## Next Steps
+
+<CardGroup cols={2}>
+  <Card title="Custom Patterns" icon="sliders" href="/guides/custom-patterns">
+    Deep dive into pattern detection configuration
+  </Card>
+  <Card title="Integration Guide" icon="plug" href="/guides/integration">
+    Learn how configuration affects the integration
+  </Card>
+  <Card title="CLI Reference" icon="terminal" href="/cli/overview">
+    Complete CLI command reference
+  </Card>
+</CardGroup>

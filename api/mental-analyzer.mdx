@@ -1,0 +1,386 @@
+---
+title: Mental Analyzer
+description: Semantic codebase understanding via @mentalmodel/cli integration
+---
+
+# Mental Analyzer API
+
+The Mental Analyzer integrates with [@mentalmodel/cli](https://mentalmodel.sh) to provide semantic understanding of your codebase. It goes beyond file structure and tool sequences to capture **what exists** (domains), **what it does** (capabilities), **how it's governed** (aspects), and **why decisions were made** (decisions).
+
+## Overview
+
+Mental model provides four key layers of codebase understanding:
+
+- **Domains**: Core entities (User, Order, Payment)
+- **Capabilities**: Actions/verbs (Checkout, ProcessPayment)
+- **Aspects**: Cross-cutting concerns (Auth, Validation)
+- **Decisions**: Architecture decisions with rationale
+
+Auto-Skill uses this semantic layer to suggest more context-aware skills.
+
+## Functions
+
+### createMentalAnalyzer
+
+Create a Mental model analyzer.
+
+The Mental model provides semantic understanding that goes beyond file structure and tool sequences. It captures what exists (domains), what it does (capabilities), how it is governed (aspects), and why decisions were made (decisions).
+
+```typescript
+function createMentalAnalyzer(projectPath?: string): {
+  isMentalAvailable(): boolean;
+  loadModel(): MentalModel | null;
+  getRelevantDomains(filePaths: string[]): MentalDomain[];
+  getCapabilitiesForDomains(domains: MentalDomain[]): MentalCapability[];
+  suggestSkillsForCapability(capability: MentalCapability): SkillHint[];
+  getAspectsForCapability(capability: MentalCapability): MentalAspect[];
+  getDecisionsForDomain(domain: MentalDomain): MentalDecision[];
+  toDict(): Record<string, unknown>;
+}
+```
+
+<ParamField path="projectPath" type="string" optional>
+  Path to project with Mental model. Defaults to current working directory.
+</ParamField>
+
+**Returns:** Analyzer object exposing Mental model queries
+
+#### Example
+
+```typescript
+import { createMentalAnalyzer } from "auto-skill/core/mental-analyzer";
+
+const analyzer = createMentalAnalyzer("/path/to/project");
+
+if (!analyzer.isMentalAvailable()) {
+  console.log("mental CLI not installed");
+  process.exit(1);
+}
+
+// Load the Mental model
+const model = analyzer.loadModel();
+if (!model) {
+  console.log("Failed to load Mental model");
+  process.exit(1);
+}
+
+// Find relevant domains based on file paths
+const domains = analyzer.getRelevantDomains([
+  "src/payment/processor.ts",
+  "src/payment/refund.ts"
+]);
+
+// Get capabilities that operate on these domains
+const capabilities = analyzer.getCapabilitiesForDomains(domains);
+
+// Suggest skills for each capability
+for (const cap of capabilities) {
+  const hints = analyzer.suggestSkillsForCapability(cap);
+  console.log(`${cap.name}: ${hints.map(h => h.name).join(", ")}`);
+}
+```
+
+## Methods
+
+The object returned by `createMentalAnalyzer` has the following methods:
+
+### isMentalAvailable
+
+Check if the mental CLI is installed and accessible.
+
+```typescript
+function isMentalAvailable(): boolean
+```
+
+**Returns:** `boolean` - True if `mental` command is available
+
+### loadModel
+
+Load Mental model from project using `mental show --json`.
+
+```typescript
+function loadModel(): MentalModel | null
+```
+
+**Returns:** `MentalModel | null` - Parsed Mental model or null if unavailable/failed
+
+### getRelevantDomains
+
+Get domains relevant to given file paths.
+
+Uses a simple heuristic: matches domain names in file paths (case-insensitive).
+
+```typescript
+function getRelevantDomains(filePaths: string[]): MentalDomain[]
+```
+
+<ParamField path="filePaths" type="string[]" required>
+  List of file paths from tool calls
+</ParamField>
+
+**Returns:** `MentalDomain[]` - List of relevant domains
+
+### getCapabilitiesForDomains
+
+Get capabilities that operate on given domains.
+
+```typescript
+function getCapabilitiesForDomains(
+  domains: MentalDomain[]
+): MentalCapability[]
+```
+
+<ParamField path="domains" type="MentalDomain[]" required>
+  Domains to find capabilities for
+</ParamField>
+
+**Returns:** `MentalCapability[]` - Capabilities operating on these domains
+
+### suggestSkillsForCapability
+
+Suggest potential skills for a capability using keyword matching.
+
+```typescript
+function suggestSkillsForCapability(
+  capability: MentalCapability
+): SkillHint[]
+```
+
+<ParamField path="capability" type="MentalCapability" required>
+  Capability to suggest skills for
+</ParamField>
+
+**Returns:** `SkillHint[]` - List of skill hints with metadata
+
+#### Built-in Keyword Mappings
+
+| Keyword | Suggested Skills |
+|---------|------------------|
+| checkout | payment-processing, cart-management, order-validation |
+| payment | stripe-integration, payment-retry, refund-processing |
+| auth | jwt-validation, oauth-flow, session-management |
+| notification | email-sending, push-notifications, sms-gateway |
+| search | elasticsearch-query, full-text-search, faceted-search |
+| upload | file-upload, image-processing, s3-upload |
+| export | csv-export, pdf-generation, report-builder |
+| import | csv-import, data-validation, bulk-insert |
+| sync | data-sync, webhook-handler, event-bus |
+
+### getAspectsForCapability
+
+Get aspects (cross-cutting concerns) that apply to a capability.
+
+```typescript
+function getAspectsForCapability(
+  capability: MentalCapability
+): MentalAspect[]
+```
+
+<ParamField path="capability" type="MentalCapability" required>
+  Capability to find aspects for
+</ParamField>
+
+**Returns:** `MentalAspect[]` - Applicable aspects
+
+### getDecisionsForDomain
+
+Get architecture decisions related to a domain.
+
+```typescript
+function getDecisionsForDomain(
+  domain: MentalDomain
+): MentalDecision[]
+```
+
+<ParamField path="domain" type="MentalDomain" required>
+  Domain to find decisions for
+</ParamField>
+
+**Returns:** `MentalDecision[]` - Related decisions
+
+### toDict
+
+Convert loaded Mental model to a plain dictionary.
+
+```typescript
+function toDict(): Record<string, unknown>
+```
+
+**Returns:** `Record<string, unknown>` - Mental model as plain object (empty if not loaded)
+
+## Types
+
+### MentalModel
+
+Complete Mental model of the codebase.
+
+```typescript
+interface MentalModel {
+  domains: MentalDomain[];
+  capabilities: MentalCapability[];
+  aspects: MentalAspect[];
+  decisions: MentalDecision[];
+}
+```
+
+### MentalDomain
+
+A domain from Mental model (core entity).
+
+```typescript
+interface MentalDomain {
+  name: string;
+  description: string;
+  refs: string[];
+}
+```
+
+<ParamField path="name" type="string" required>
+  Domain name (e.g., "User", "Payment")
+</ParamField>
+
+<ParamField path="description" type="string" required>
+  Description of what this domain represents
+</ParamField>
+
+<ParamField path="refs" type="string[]" required>
+  File paths or identifiers that reference this domain
+</ParamField>
+
+### MentalCapability
+
+A capability from Mental model (action/verb).
+
+```typescript
+interface MentalCapability {
+  name: string;
+  description: string;
+  operatesOn: string[];
+}
+```
+
+<ParamField path="name" type="string" required>
+  Capability name (e.g., "ProcessPayment", "SendNotification")
+</ParamField>
+
+<ParamField path="description" type="string" required>
+  Description of what this capability does
+</ParamField>
+
+<ParamField path="operatesOn" type="string[]" required>
+  Domain names this capability operates on
+</ParamField>
+
+### MentalAspect
+
+A cross-cutting aspect from Mental model.
+
+```typescript
+interface MentalAspect {
+  name: string;
+  description: string;
+  appliesTo: string[];
+}
+```
+
+<ParamField path="name" type="string" required>
+  Aspect name (e.g., "Authentication", "Validation")
+</ParamField>
+
+<ParamField path="description" type="string" required>
+  Description of this cross-cutting concern
+</ParamField>
+
+<ParamField path="appliesTo" type="string[]" required>
+  Capability names this aspect applies to
+</ParamField>
+
+### MentalDecision
+
+An architecture decision from Mental model.
+
+```typescript
+interface MentalDecision {
+  id: string;
+  what: string;
+  why: string;
+  relatesTo: string[];
+  docs: string[];
+}
+```
+
+<ParamField path="id" type="string" required>
+  Decision identifier
+</ParamField>
+
+<ParamField path="what" type="string" required>
+  What decision was made
+</ParamField>
+
+<ParamField path="why" type="string" required>
+  Rationale for the decision
+</ParamField>
+
+<ParamField path="relatesTo" type="string[]" required>
+  References to related domains/capabilities (e.g., "domain:Payment")
+</ParamField>
+
+<ParamField path="docs" type="string[]" required>
+  Links to related documentation
+</ParamField>
+
+### SkillHint
+
+A skill suggestion hint derived from a capability.
+
+```typescript
+interface SkillHint {
+  name: string;
+  source: string;
+  capability: string;
+  confidence: number;
+}
+```
+
+<ParamField path="name" type="string" required>
+  Suggested skill name (kebab-case)
+</ParamField>
+
+<ParamField path="source" type="string" required>
+  Source of the hint (always "mental-hint")
+</ParamField>
+
+<ParamField path="capability" type="string" required>
+  Capability name this hint is derived from
+</ParamField>
+
+<ParamField path="confidence" type="number" required>
+  Confidence score (currently always 0.6)
+</ParamField>
+
+## Installation
+
+To use the Mental Analyzer, you need to install the `@mentalmodel/cli` package:
+
+```bash
+npm install -g @mentalmodel/cli
+```
+
+Then initialize Mental model in your project:
+
+```bash
+cd /path/to/project
+mental init
+mental analyze
+```
+
+## Integration with Auto-Skill
+
+The Mental Analyzer enhances Auto-Skill's pattern detection by:
+
+1. **Providing semantic context** for detected patterns
+2. **Suggesting skills** based on codebase capabilities
+3. **Enriching skill metadata** with domain and capability information
+4. **Guiding skill naming** based on domain vocabulary
+
+When Mental model is available, Auto-Skill automatically uses it to improve skill generation quality.

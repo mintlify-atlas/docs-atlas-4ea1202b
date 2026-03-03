@@ -1,0 +1,335 @@
+---
+title: auto-skill lock
+description: Manage skill lock file and verify integrity
+---
+
+# auto-skill lock
+
+Manage the skill lock file for integrity verification. The lock file tracks SHA-256 hashes of installed skills to detect tampering and ensure reproducible skill environments.
+
+## Usage
+
+```bash
+auto-skill lock [action] [options]
+```
+
+## Actions
+
+<ParamField path="status" type="action" default="true">
+  Show lock file summary (version, path, skill count)
+</ParamField>
+
+<ParamField path="list" type="action">
+  List all locked skills with their metadata
+</ParamField>
+
+<ParamField path="verify" type="action">
+  Verify integrity of all locked skills using SHA-256 hashes
+</ParamField>
+
+## Options
+
+<ParamField path="--json" type="boolean" default="false">
+  Output results in JSON format
+</ParamField>
+
+## Lock File Format
+
+The lock file is stored at `~/.claude/auto-skill/skills.lock` and contains:
+
+- **Version** - Lock file format version
+- **Skills** - Array of locked skill entries
+- **Metadata** - Timestamps, sources, and hashes
+
+### Lock Entry Structure
+
+<ResponseField name="name" type="string" required>
+  Skill name or identifier
+</ResponseField>
+
+<ResponseField name="source" type="string" required>
+  Source of the skill (e.g., "local", "skillssh", "github")
+</ResponseField>
+
+<ResponseField name="contentHash" type="string" required>
+  SHA-256 hash of the skill file content
+</ResponseField>
+
+<ResponseField name="lockedAt" type="string" required>
+  ISO 8601 timestamp when the skill was locked
+</ResponseField>
+
+## How It Works
+
+<Steps>
+  <Step title="Skill Installation">
+    When a skill is generated or installed, its content is hashed using SHA-256
+  </Step>
+  
+  <Step title="Lock File Update">
+    The hash, source, and metadata are written to `skills.lock` atomically
+  </Step>
+  
+  <Step title="Verification">
+    On verification, current file content is hashed and compared to the locked hash
+  </Step>
+  
+  <Step title="Integrity Check">
+    Mismatches indicate the skill has been modified, corrupted, or tampered with
+  </Step>
+</Steps>
+
+## Examples
+
+### Show Lock File Status
+
+```bash
+auto-skill lock status
+```
+
+<CodeGroup>
+```bash Output
+Lock File Status
+
+  Path: /Users/username/.claude/auto-skill/skills.lock
+  Version: 1.0
+  Skills: 12
+```
+</CodeGroup>
+
+### List All Locked Skills
+
+```bash
+auto-skill lock list
+```
+
+<CodeGroup>
+```bash Output
+Locked Skills (12)
+
+  debug-api-errors
+     Source: local | Hash: a3f2b8c1e4d6f9a2...
+     Locked: 2024-03-15T10:23:45.123Z
+
+  react-test-patterns
+     Source: skillssh | Hash: b9e7c2d1f3a5b8c4...
+     Locked: 2024-03-14T15:42:18.456Z
+
+  tdd-workflow
+     Source: local | Hash: c1d8e3f2a9b6c7d4...
+     Locked: 2024-03-13T09:15:32.789Z
+
+  typescript-migration
+     Source: github | Hash: d4f1a7b3c9e2d8f5...
+     Locked: 2024-03-12T14:28:51.234Z
+```
+</CodeGroup>
+
+### Verify Skill Integrity
+
+```bash
+auto-skill lock verify
+```
+
+<CodeGroup>
+```bash Output
+Integrity Verification
+
+  PASS debug-api-errors
+  PASS react-test-patterns
+  PASS tdd-workflow
+  FAIL typescript-migration
+  PASS git-workflow-automation
+  PASS api-endpoint-testing
+```
+</CodeGroup>
+
+<Warning>
+  A `FAIL` status means the skill file has been modified since it was locked. This could indicate:
+  - Intentional edits by the user
+  - File corruption
+  - Security concern (tampering)
+  
+  Review the skill file and re-lock if the changes are intentional.
+</Warning>
+
+### JSON Output - Status
+
+```bash
+auto-skill lock status --json
+```
+
+<CodeGroup>
+```json Output
+{
+  "version": "1.0",
+  "skillCount": 12,
+  "path": "/Users/username/.claude/auto-skill/skills.lock"
+}
+```
+</CodeGroup>
+
+### JSON Output - List
+
+```bash
+auto-skill lock list --json
+```
+
+<CodeGroup>
+```json Output
+{
+  "count": 12,
+  "skills": [
+    {
+      "name": "debug-api-errors",
+      "source": "local",
+      "contentHash": "a3f2b8c1e4d6f9a2b5c8d1f4e7a9b2c5d8e1f4a7b9c2d5e8f1a4b7c9d2e5f8a1",
+      "lockedAt": "2024-03-15T10:23:45.123Z"
+    },
+    {
+      "name": "react-test-patterns",
+      "source": "skillssh",
+      "contentHash": "b9e7c2d1f3a5b8c4d7e9f1a3b5c7d9e1f3a5b7c9d1e3f5a7b9c1d3e5f7a9b1c3",
+      "lockedAt": "2024-03-14T15:42:18.456Z"
+    },
+    {
+      "name": "tdd-workflow",
+      "source": "local",
+      "contentHash": "c1d8e3f2a9b6c7d4e1f8a3b5c7d9e1f3a5b7c9d1e3f5a7b9c1d3e5f7a9b1c3d5",
+      "lockedAt": "2024-03-13T09:15:32.789Z"
+    }
+  ]
+}
+```
+</CodeGroup>
+
+### JSON Output - Verify
+
+```bash
+auto-skill lock verify --json
+```
+
+<CodeGroup>
+```json Output
+{
+  "total": 6,
+  "passed": 5,
+  "failed": 1,
+  "results": {
+    "debug-api-errors": "pass",
+    "react-test-patterns": "pass",
+    "tdd-workflow": "pass",
+    "typescript-migration": "fail",
+    "git-workflow-automation": "pass",
+    "api-endpoint-testing": "pass"
+  }
+}
+```
+</CodeGroup>
+
+## Security Features
+
+<CardGroup cols={2}>
+  <Card title="SHA-256 Hashing" icon="shield">
+    Cryptographic hashing ensures tamper detection
+  </Card>
+  
+  <Card title="Atomic Writes" icon="atom">
+    Lock file updates are atomic to prevent corruption
+  </Card>
+  
+  <Card title="Path Security" icon="lock">
+    Path traversal prevention and null byte blocking
+  </Card>
+  
+  <Card title="Unicode Normalization" icon="language">
+    Prevents unicode-based attacks on file paths
+  </Card>
+</CardGroup>
+
+## Use Cases
+
+### CI/CD Verification
+
+```bash
+# In CI pipeline
+auto-skill lock verify
+if [ $? -ne 0 ]; then
+  echo "Skill integrity check failed"
+  exit 1
+fi
+```
+
+### Audit Trail
+
+```bash
+# Check when skills were last locked
+auto-skill lock list --json | jq '.skills[] | {name, lockedAt}'
+```
+
+### Detect Modifications
+
+```bash
+# Find which skills have been modified
+auto-skill lock verify --json | jq -r '.results | to_entries[] | select(.value == "fail") | .key'
+```
+
+## Lock File Location
+
+The lock file is stored at:
+
+```bash
+~/.claude/auto-skill/skills.lock
+```
+
+<Info>
+  The lock file is automatically created when the first skill is generated. You don't need to manually create it.
+</Info>
+
+## Troubleshooting
+
+<AccordionGroup>
+  <Accordion title="Skill fails verification after editing">
+    If you intentionally edited a skill, this is expected. The lock file tracks the original content. To re-lock:
+    
+    1. Verify the changes are correct
+    2. Re-generate or re-install the skill to update the lock
+    3. Or manually update the lock file (not recommended)
+  </Accordion>
+  
+  <Accordion title="Lock file not found">
+    The lock file is created automatically when skills are generated. If it's missing:
+    
+    ```bash
+    auto-skill init
+    ```
+    
+    Then generate or install a skill to create the lock file.
+  </Accordion>
+  
+  <Accordion title="All skills fail verification">
+    This could indicate:
+    - Lock file corruption
+    - Skills directory moved or restored from backup
+    - File system issues
+    
+    Try:
+    ```bash
+    auto-skill lock list
+    ```
+    
+    If the list looks corrupt, you may need to re-initialize and re-install skills.
+  </Accordion>
+</AccordionGroup>
+
+## Related Commands
+
+<CardGroup cols={2}>
+  <Card title="List Agents" icon="robot" href="/cli/agents">
+    Check which agents have skills installed
+  </Card>
+  
+  <Card title="View Telemetry" icon="chart-line" href="/cli/telemetry">
+    See which skills are most used
+  </Card>
+</CardGroup>

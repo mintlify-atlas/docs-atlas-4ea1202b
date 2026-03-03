@@ -1,0 +1,285 @@
+---
+title: "External Skill Loader"
+description: "Load and search skills from external sources including Skills.sh and GitHub"
+---
+
+# External Skill Loader
+
+The External Skill Loader provides runtime skill discovery and loading from external sources, including the Skills.sh API (27,000+ community skills), GitHub skill registries, and .well-known endpoints (RFC 8615).
+
+## Installation
+
+```typescript
+import { createExternalSkillLoader } from 'auto-skill';
+```
+
+## Usage
+
+### Basic Example
+
+```typescript
+const loader = createExternalSkillLoader({
+  githubToken: process.env.GITHUB_TOKEN, // Optional
+  cacheTtl: 86400, // Cache duration in seconds (default: 24 hours)
+});
+
+// Start the loader (initializes cache cleanup)
+await loader.start();
+
+try {
+  // Search for skills
+  const response = await loader.search('react testing', {
+    limit: 5,
+    includeContent: false,
+  });
+
+  console.log(`Found ${response.count} skills`);
+  for (const skill of response.skills) {
+    console.log(`- ${skill.title} (${skill.installCount} installs)`);
+  }
+} finally {
+  // Stop the loader when done
+  await loader.stop();
+}
+```
+
+## API Reference
+
+### `createExternalSkillLoader(options?)`
+
+Factory function to create an External Skill Loader instance.
+
+<ParamField path="options" type="object" optional>
+  Configuration options for the loader.
+  
+  <ParamField path="options.githubToken" type="string" optional>
+    GitHub personal access token for API requests. Increases rate limits and allows access to private repositories.
+  </ParamField>
+  
+  <ParamField path="options.cacheTtl" type="number" optional default="86400">
+    Cache time-to-live in seconds. Default is 86400 (24 hours).
+  </ParamField>
+</ParamField>
+
+<ResponseField name="loader" type="ExternalSkillLoader">
+  An instance of the External Skill Loader.
+</ResponseField>
+
+### `search(query, options?)`
+
+Search for skills across all enabled sources.
+
+<ParamField path="query" type="string" required>
+  Search query string (e.g., "react testing", "nextjs deployment").
+</ParamField>
+
+<ParamField path="options" type="object" optional>
+  Search configuration options.
+  
+  <ParamField path="options.limit" type="number" optional default="10">
+    Maximum number of results to return.
+  </ParamField>
+  
+  <ParamField path="options.includeContent" type="boolean" optional default="false">
+    Whether to fetch full SKILL.md content. Set to `true` to load complete skill files.
+  </ParamField>
+</ParamField>
+
+<ResponseField name="response" type="SkillSearchResponse">
+  Search results containing skills and metadata.
+  
+  <ResponseField name="query" type="string">
+    The original search query.
+  </ResponseField>
+  
+  <ResponseField name="count" type="number">
+    Number of skills returned.
+  </ResponseField>
+  
+  <ResponseField name="skills" type="ExternalSkill[]">
+    Array of matching skills.
+  </ResponseField>
+</ResponseField>
+
+### `start()`
+
+Start the loader and initialize cache cleanup intervals.
+
+```typescript
+await loader.start();
+```
+
+### `stop()`
+
+Stop the loader and clear cache cleanup intervals.
+
+```typescript
+await loader.stop();
+```
+
+### `getCacheStats()`
+
+Get cache statistics.
+
+<ResponseField name="stats" type="object">
+  <ResponseField name="size" type="number">
+    Number of cached entries.
+  </ResponseField>
+  
+  <ResponseField name="hits" type="number">
+    Cache hit count.
+  </ResponseField>
+  
+  <ResponseField name="misses" type="number">
+    Cache miss count.
+  </ResponseField>
+</ResponseField>
+
+## Types
+
+### `ExternalSkill`
+
+Skill metadata from external sources.
+
+<ResponseField name="ExternalSkill" type="object">
+  <ResponseField name="id" type="string">
+    Unique skill identifier.
+  </ResponseField>
+  
+  <ResponseField name="title" type="string">
+    Skill title/name.
+  </ResponseField>
+  
+  <ResponseField name="description" type="string | null">
+    Human-readable description of the skill.
+  </ResponseField>
+  
+  <ResponseField name="source" type="string">
+    Repository source in `owner/repo` format.
+  </ResponseField>
+  
+  <ResponseField name="installCount" type="number">
+    Number of times the skill has been installed.
+  </ResponseField>
+  
+  <ResponseField name="relevanceScore" type="number">
+    Relevance score based on search query.
+  </ResponseField>
+  
+  <ResponseField name="content" type="string | null">
+    Full SKILL.md content (only populated when `includeContent: true`).
+  </ResponseField>
+  
+  <ResponseField name="rawUrl" type="string | null">
+    Raw GitHub URL to the SKILL.md file.
+  </ResponseField>
+  
+  <ResponseField name="skillsShUrl" type="string | null">
+    Skills.sh page URL.
+  </ResponseField>
+  
+  <ResponseField name="githubUrl" type="string | null">
+    GitHub repository URL.
+  </ResponseField>
+  
+  <ResponseField name="version" type="string" optional>
+    Skill version.
+  </ResponseField>
+  
+  <ResponseField name="allowedTools" type="string[]" optional>
+    List of tools this skill can use.
+  </ResponseField>
+  
+  <ResponseField name="tags" type="string[]" optional>
+    Skill tags/categories.
+  </ResponseField>
+  
+  <ResponseField name="fetchError" type="string" optional>
+    Error message if content fetch failed.
+  </ResponseField>
+</ResponseField>
+
+### `SkillSearchResponse`
+
+Response from a skill search operation.
+
+<ResponseField name="SkillSearchResponse" type="object">
+  <ResponseField name="query" type="string">
+    The search query that was executed.
+  </ResponseField>
+  
+  <ResponseField name="count" type="number">
+    Number of skills in the results.
+  </ResponseField>
+  
+  <ResponseField name="skills" type="ExternalSkill[]">
+    Array of matching skills, sorted by relevance.
+  </ResponseField>
+</ResponseField>
+
+## Advanced Usage
+
+### Fetching Full Skill Content
+
+```typescript
+const loader = createExternalSkillLoader();
+await loader.start();
+
+try {
+  const response = await loader.search('nextjs', {
+    limit: 1,
+    includeContent: true, // Fetch full SKILL.md content
+  });
+
+  if (response.skills.length > 0) {
+    const skill = response.skills[0];
+    console.log('Full SKILL.md content:');
+    console.log(skill.content);
+    console.log(`Raw URL: ${skill.rawUrl}`);
+  }
+} finally {
+  await loader.stop();
+}
+```
+
+### Caching Strategy
+
+The loader automatically caches skill content to reduce API calls:
+
+- Default cache TTL: 24 hours
+- Cache cleanup runs every 5 minutes
+- Cached entries are stored in memory
+
+```typescript
+const loader = createExternalSkillLoader({
+  cacheTtl: 3600, // 1 hour cache
+});
+
+// Check cache statistics
+const stats = await loader.getCacheStats();
+console.log(`Cache has ${stats.size} entries`);
+```
+
+## Sources
+
+The loader searches the following sources:
+
+1. **Skills.sh API**: Community registry with 27,000+ skills
+2. **GitHub Registries**: Direct repository searches
+3. **.well-known Endpoints**: RFC 8615 skill discovery
+
+## Error Handling
+
+```typescript
+try {
+  const response = await loader.search('react');
+  
+  for (const skill of response.skills) {
+    if (skill.fetchError) {
+      console.error(`Failed to load ${skill.title}: ${skill.fetchError}`);
+    }
+  }
+} catch (error) {
+  console.error('Search failed:', error);
+}
+```

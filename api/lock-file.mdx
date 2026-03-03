@@ -1,0 +1,383 @@
+---
+title: Lock File
+description: Track installed skills with SHA-256 integrity verification
+---
+
+# Lock File
+
+The Lock File maintains a `skills.lock.json` manifest that records installed skills with SHA-256 content hashes for integrity verification. It uses atomic writes to prevent corruption and tracks version history.
+
+## createLockFile
+
+Creates a lock file instance for managing skill integrity.
+
+```typescript
+import { createLockFile } from 'auto-skill/core/lock-file';
+
+const lockFile = createLockFile('/path/to/skills.lock.json');
+lockFile.load();
+```
+
+<ParamField path="lockFilePath" type="string" optional>
+  Path to lock file. Defaults to `~/.claude/auto-skill/skills.lock.json`
+</ParamField>
+
+<ResponseField name="lockFile" type="LockFile">
+  Returns a LockFile instance with skill tracking and integrity verification methods
+</ResponseField>
+
+## LockedSkill Type
+
+Represents a skill entry in the lock file.
+
+```typescript
+interface LockedSkill {
+  name: string;
+  path: string;                    // Absolute path to SKILL.md file
+  contentHash: string;             // SHA-256 hash of content
+  source: string;                  // "auto" | "graduated" | "manual"
+  lockedAt: string;                // ISO-8601 timestamp
+  metadata: Record<string, unknown>;
+}
+```
+
+## Lock File Format
+
+The `skills.lock.json` file structure:
+
+```json
+{
+  "version": 3,
+  "updated_at": "2026-03-03T10:30:00.000Z",
+  "skills": {
+    "typescript-debugger": {
+      "name": "typescript-debugger",
+      "path": "/home/user/.claude/skills/auto/typescript-debugger.md",
+      "contentHash": "a1b2c3d4e5f6...",
+      "source": "auto",
+      "lockedAt": "2026-03-01T08:00:00.000Z",
+      "metadata": {
+        "pattern_id": "pat_123",
+        "confidence": 0.92
+      }
+    }
+  }
+}
+```
+
+## Methods
+
+### load
+
+Load the lock file from disk.
+
+```typescript
+lockFile.load();
+```
+
+<ResponseField name="this" type="LockFile">
+  Returns `this` for method chaining
+</ResponseField>
+
+**Behavior:**
+- Reads and parses JSON from `lockFilePath`
+- Returns empty structure if file doesn't exist
+- Returns empty structure if file is corrupted
+
+### save
+
+Save the lock file atomically.
+
+```typescript
+lockFile.save();
+```
+
+**Side effects:**
+- Increments `version` counter
+- Updates `updated_at` timestamp
+- Writes to temporary file, then atomically renames (prevents corruption)
+- Creates parent directories if needed
+
+### addSkill
+
+Add or update a skill in the lock file.
+
+```typescript
+const content = fs.readFileSync('skill.md', 'utf-8');
+
+lockFile.addSkill(
+  'typescript-debugger',
+  '/path/to/skill.md',
+  content,
+  'auto',
+  { pattern_id: 'pat_123', confidence: 0.92 }
+);
+lockFile.save();
+```
+
+<ParamField path="name" type="string" required>
+  Skill name (unique identifier)
+</ParamField>
+
+<ParamField path="skillPath" type="string" required>
+  Absolute path to the SKILL.md file
+</ParamField>
+
+<ParamField path="content" type="string" required>
+  The SKILL.md file content (used for SHA-256 hashing)
+</ParamField>
+
+<ParamField path="source" type="string" default="auto">
+  Source of the skill: `"auto"` | `"graduated"` | `"manual"`
+</ParamField>
+
+<ParamField path="metadata" type="Record<string, unknown>" default="{}">
+  Optional metadata to store with the skill
+</ParamField>
+
+**Side effects:**
+- Overwrites existing entry if skill name already exists
+- Generates SHA-256 content hash
+- Sets `lockedAt` timestamp to current time
+- Does NOT save to disk (call `save()` separately)
+
+### removeSkill
+
+Remove a skill from the lock file.
+
+```typescript
+const removed = lockFile.removeSkill('typescript-debugger');
+if (removed) {
+  lockFile.save();
+}
+```
+
+<ParamField path="name" type="string" required>
+  Skill name to remove
+</ParamField>
+
+<ResponseField name="removed" type="boolean">
+  `true` if skill was removed, `false` if not found
+</ResponseField>
+
+### getSkill
+
+Get a locked skill by name.
+
+```typescript
+const skill = lockFile.getSkill('typescript-debugger');
+if (skill) {
+  console.log(`Locked at: ${skill.lockedAt}`);
+  console.log(`Hash: ${skill.contentHash}`);
+}
+```
+
+<ParamField path="name" type="string" required>
+  Skill name to look up
+</ParamField>
+
+<ResponseField name="skill" type="LockedSkill | undefined">
+  Locked skill entry if found, otherwise `undefined`
+</ResponseField>
+
+### listSkills
+
+List all locked skills.
+
+```typescript
+const skills = lockFile.listSkills();
+for (const skill of skills) {
+  console.log(`${skill.name} (${skill.source})`);
+}
+```
+
+<ResponseField name="skills" type="LockedSkill[]">
+  Array of all locked skill entries
+</ResponseField>
+
+### verifyIntegrity
+
+Verify a skill's content matches its locked hash.
+
+```typescript
+const content = fs.readFileSync('/path/to/skill.md', 'utf-8');
+const isValid = lockFile.verifyIntegrity('typescript-debugger', content);
+
+if (!isValid) {
+  console.error('Skill has been tampered with!');
+}
+```
+
+<ParamField path="name" type="string" required>
+  Skill name to verify
+</ParamField>
+
+<ParamField path="content" type="string" required>
+  Current SKILL.md file content
+</ParamField>
+
+<ResponseField name="isValid" type="boolean">
+  `true` if content hash matches locked hash, `false` if tampered or skill not found
+</ResponseField>
+
+### verifyAll
+
+Verify integrity of all locked skills.
+
+```typescript
+const results = lockFile.verifyAll();
+
+for (const [name, isValid] of Object.entries(results)) {
+  if (!isValid) {
+    console.error(`❌ ${name}: integrity check failed`);
+  } else {
+    console.log(`✓ ${name}: verified`);
+  }
+}
+```
+
+<ParamField path="skillsDir" type="string" optional>
+  Root directory containing skill subdirectories (unused, paths from lock file)
+</ParamField>
+
+<ResponseField name="results" type="Record<string, boolean>">
+  Map of skill name to integrity check result. Returns `false` for:
+  - Files that don't exist
+  - Files with mismatched hashes
+  - Files that can't be read
+</ResponseField>
+
+## Properties
+
+### version
+
+Get the current version counter.
+
+```typescript
+console.log(`Lock file version: ${lockFile.version}`);
+```
+
+<ResponseField name="version" type="number">
+  Version counter (increments on each save)
+</ResponseField>
+
+### skillCount
+
+Get the number of locked skills.
+
+```typescript
+console.log(`Total locked skills: ${lockFile.skillCount}`);
+```
+
+<ResponseField name="skillCount" type="number">
+  Number of skills in the lock file
+</ResponseField>
+
+### path / filePath
+
+Get the lock file path.
+
+```typescript
+console.log(`Lock file: ${lockFile.path}`);
+console.log(`Lock file: ${lockFile.filePath}`); // alias
+```
+
+<ResponseField name="path" type="string">
+  Absolute path to the lock file
+</ResponseField>
+
+## Usage Example
+
+```typescript
+import { createLockFile } from 'auto-skill/core/lock-file';
+import fs from 'node:fs';
+
+const lockFile = createLockFile();
+lockFile.load();
+
+// Add a skill
+const skillPath = '/home/user/.claude/skills/auto/fix-types.md';
+const content = fs.readFileSync(skillPath, 'utf-8');
+
+lockFile.addSkill(
+  'fix-types',
+  skillPath,
+  content,
+  'auto',
+  { pattern_id: 'pat_456', confidence: 0.88 }
+);
+lockFile.save();
+
+console.log(`Lock file version: ${lockFile.version}`);
+console.log(`Total skills: ${lockFile.skillCount}`);
+
+// List all skills
+const skills = lockFile.listSkills();
+for (const skill of skills) {
+  console.log(`${skill.name}:`);
+  console.log(`  Path: ${skill.path}`);
+  console.log(`  Source: ${skill.source}`);
+  console.log(`  Hash: ${skill.contentHash.substring(0, 16)}...`);
+  console.log(`  Locked: ${skill.lockedAt}`);
+}
+
+// Verify integrity
+const results = lockFile.verifyAll();
+const tampered = Object.entries(results)
+  .filter(([_, isValid]) => !isValid)
+  .map(([name, _]) => name);
+
+if (tampered.length > 0) {
+  console.error(`⚠️  Tampered skills detected:`);
+  tampered.forEach(name => console.error(`  - ${name}`));
+} else {
+  console.log(`✓ All ${lockFile.skillCount} skills verified`);
+}
+
+// Remove a skill
+if (lockFile.removeSkill('old-skill')) {
+  lockFile.save();
+  console.log('Removed old-skill from lock file');
+}
+```
+
+## Integrity Verification Flow
+
+```typescript
+import { createLockFile } from 'auto-skill/core/lock-file';
+import fs from 'node:fs';
+
+function verifySkillIntegrity(skillName: string): boolean {
+  const lockFile = createLockFile().load();
+  const locked = lockFile.getSkill(skillName);
+  
+  if (!locked) {
+    console.error(`Skill '${skillName}' not found in lock file`);
+    return false;
+  }
+  
+  if (!fs.existsSync(locked.path)) {
+    console.error(`Skill file missing: ${locked.path}`);
+    return false;
+  }
+  
+  const content = fs.readFileSync(locked.path, 'utf-8');
+  const isValid = lockFile.verifyIntegrity(skillName, content);
+  
+  if (!isValid) {
+    console.error(`⚠️  Integrity check failed for '${skillName}'`);
+    console.error(`   Expected hash: ${locked.contentHash}`);
+    console.error(`   File may have been modified`);
+    return false;
+  }
+  
+  console.log(`✓ '${skillName}' integrity verified`);
+  return true;
+}
+
+verifySkillIntegrity('typescript-debugger');
+```
+
+## Source Reference
+
+src/core/lock-file.ts:64-218

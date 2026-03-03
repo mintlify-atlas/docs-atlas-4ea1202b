@@ -1,0 +1,264 @@
+---
+title: Config
+description: Configuration management for Auto-Skill with project-specific overrides
+---
+
+# Config API
+
+The Config module handles default settings and project-specific overrides for Auto-Skill. Configuration is loaded from YAML frontmatter in `.claude/auto-skill.local.md` and merged with sensible defaults.
+
+## Functions
+
+### loadConfig
+
+Load configuration with optional project overrides.
+
+Loads defaults and merges any project-local overrides found in `.claude/auto-skill.local.md`. If no project path is provided, returns default configuration.
+
+```typescript
+function loadConfig(projectPath?: string): Config
+```
+
+<ParamField path="projectPath" type="string" optional>
+  Path to project root for local overrides. If omitted, only defaults are returned.
+</ParamField>
+
+**Returns:** `Config` - Merged configuration object
+
+#### Example
+
+```typescript
+import { loadConfig } from "auto-skill/core/config";
+
+// Load with project overrides
+const config = loadConfig("/path/to/project");
+console.log(config.detection.minOccurrences); // 3 (default or overridden)
+
+// Load defaults only
+const defaults = loadConfig();
+console.log(defaults.enabled); // true
+```
+
+### parseYamlFrontmatter
+
+Extract and parse YAML frontmatter from markdown content.
+
+```typescript
+function parseYamlFrontmatter(
+  content: string
+): Record<string, unknown> | null
+```
+
+<ParamField path="content" type="string" required>
+  Markdown content potentially containing YAML frontmatter between `---` delimiters.
+</ParamField>
+
+**Returns:** `Record<string, unknown> | null` - Parsed YAML data or null if no valid frontmatter found
+
+#### Example
+
+```typescript
+import { parseYamlFrontmatter } from "auto-skill/core/config";
+
+const markdown = `---
+name: example
+version: 1.0.0
+---
+Content here`;
+
+const data = parseYamlFrontmatter(markdown);
+console.log(data?.name); // "example"
+```
+
+## Constants
+
+### DEFAULT_CONFIG
+
+The default configuration object used when no overrides are present.
+
+```typescript
+const DEFAULT_CONFIG: Config
+```
+
+#### Value
+
+```typescript
+{
+  detection: {
+    minOccurrences: 3,
+    minSequenceLength: 2,
+    maxSequenceLength: 10,
+    lookbackDays: 7,
+    minConfidence: 0.7,
+    ignoredTools: ["AskUserQuestion"]
+  },
+  agents: {
+    autoDetect: true,
+    targetAgents: [],
+    symlinkSkills: true
+  },
+  providers: {
+    enabledProviders: ["skillssh"],
+    wellknownDomains: []
+  },
+  dbPath: null,
+  skillsOutputDir: null,
+  enabled: true
+}
+```
+
+## Types
+
+### Config
+
+Full configuration for Auto-Skill.
+
+```typescript
+interface Config {
+  detection: DetectionConfig;
+  agents: AgentSettings;
+  providers: ProviderSettings;
+  dbPath: string | null;
+  skillsOutputDir: string | null;
+  enabled: boolean;
+}
+```
+
+<ParamField path="detection" type="DetectionConfig" required>
+  Pattern detection settings (thresholds, lookback period, ignored tools)
+</ParamField>
+
+<ParamField path="agents" type="AgentSettings" required>
+  Multi-agent support settings (auto-detection, symlinks)
+</ParamField>
+
+<ParamField path="providers" type="ProviderSettings" required>
+  Skill provider configuration (external registries, well-known endpoints)
+</ParamField>
+
+<ParamField path="dbPath" type="string | null" required>
+  Custom path to SQLite database. Defaults to `~/.claude/auto-skill/events.db`
+</ParamField>
+
+<ParamField path="skillsOutputDir" type="string | null" required>
+  Custom output directory for generated skills. Defaults to `~/.claude/skills/auto/`
+</ParamField>
+
+<ParamField path="enabled" type="boolean" required>
+  Master switch for Auto-Skill functionality
+</ParamField>
+
+### DetectionConfig
+
+Configuration for pattern detection.
+
+```typescript
+interface DetectionConfig {
+  minOccurrences: number;
+  minSequenceLength: number;
+  maxSequenceLength: number;
+  lookbackDays: number;
+  minConfidence: number;
+  ignoredTools: string[];
+}
+```
+
+<ParamField path="minOccurrences" type="number" default={3}>
+  Minimum times a pattern must occur before detection
+</ParamField>
+
+<ParamField path="minSequenceLength" type="number" default={2}>
+  Minimum number of tools in a detectable sequence
+</ParamField>
+
+<ParamField path="maxSequenceLength" type="number" default={10}>
+  Maximum number of tools in a detectable sequence
+</ParamField>
+
+<ParamField path="lookbackDays" type="number" default={7}>
+  Number of days to analyze for pattern detection
+</ParamField>
+
+<ParamField path="minConfidence" type="number" default={0.7}>
+  Minimum confidence score (0.0-1.0) required for skill generation
+</ParamField>
+
+<ParamField path="ignoredTools" type="string[]" default={["AskUserQuestion"]}>
+  Tool names to exclude from pattern detection
+</ParamField>
+
+### AgentSettings
+
+Configuration for multi-agent support.
+
+```typescript
+interface AgentSettings {
+  autoDetect: boolean;
+  targetAgents: string[];
+  symlinkSkills: boolean;
+}
+```
+
+<ParamField path="autoDetect" type="boolean" default={true}>
+  Automatically detect installed coding agents
+</ParamField>
+
+<ParamField path="targetAgents" type="string[]" default={[]}>
+  Specific agents to target (e.g., `["cursor", "aider"]`). Empty array means all detected agents.
+</ParamField>
+
+<ParamField path="symlinkSkills" type="boolean" default={true}>
+  Create symlinks to share skills across agents
+</ParamField>
+
+### ProviderSettings
+
+Configuration for skill providers.
+
+```typescript
+interface ProviderSettings {
+  enabledProviders: string[];
+  wellknownDomains: string[];
+}
+```
+
+<ParamField path="enabledProviders" type="string[]" default={["skillssh"]}>
+  Enabled skill source providers (e.g., `["skillssh", "wellknown", "local"]`)
+</ParamField>
+
+<ParamField path="wellknownDomains" type="string[]" default={[]}>
+  Domains to check for RFC 8615 well-known skill endpoints
+</ParamField>
+
+## Configuration File Format
+
+Project-local overrides should be placed in `.claude/auto-skill.local.md` with YAML frontmatter:
+
+```markdown
+---
+detection:
+  min_occurrences: 5
+  min_confidence: 0.8
+  ignored_tools:
+    - AskUserQuestion
+    - Debug
+agents:
+  auto_detect: false
+  target_agents:
+    - cursor
+    - aider
+providers:
+  enabled_providers:
+    - skillssh
+    - wellknown
+  wellknown_domains:
+    - example.com
+enabled: true
+---
+
+# Auto-Skill Configuration
+
+Custom configuration for this project...
+```
+
+**Note:** YAML keys use snake_case (e.g., `min_occurrences`) but are converted to camelCase in the TypeScript Config object.

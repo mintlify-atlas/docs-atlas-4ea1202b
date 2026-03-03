@@ -1,0 +1,332 @@
+---
+title: auto-skill graduate
+description: Promote skills from auto-generated to permanent status
+---
+
+# auto-skill graduate
+
+Manage skill graduation from auto-generated to permanent status. Skills that meet graduation criteria (high confidence, sufficient usage, good success rate) can be promoted to permanent skills.
+
+## Usage
+
+```bash
+auto-skill graduate [action] [options]
+```
+
+## Actions
+
+<ParamField path="detect" type="action" default="true">
+  Detect skills that are ready for graduation based on usage metrics
+</ParamField>
+
+<ParamField path="promote" type="action">
+  Promote a specific skill to permanent status
+</ParamField>
+
+## Options
+
+<ParamField path="--max" type="string" default="5">
+  Maximum number of skills to graduate at once
+</ParamField>
+
+<ParamField path="--json" type="boolean" default="false">
+  Output results in JSON format
+</ParamField>
+
+## Graduation Criteria
+
+Skills are eligible for graduation when they meet ALL of these criteria:
+
+<Steps>
+  <Step title="High Confidence">
+    Confidence score ≥ 85%
+  </Step>
+  
+  <Step title="Sufficient Usage">
+    Used successfully at least 5 times
+  </Step>
+  
+  <Step title="High Success Rate">
+    Success rate ≥ 80%
+  </Step>
+</Steps>
+
+## Confidence Evolution
+
+Skills progress through confidence levels as they're used:
+
+| Stage | Confidence | Source | Status |
+|-------|-----------|---------|--------|
+| External | 50% | Skills.sh | Suggested but unproven |
+| Local | 75% | Auto-generated | Proven in your workflow |
+| Graduated | 85%+ | Promoted | Battle-tested and reliable |
+
+## What Happens During Graduation
+
+<Steps>
+  <Step title="Validation">
+    Verify the skill meets graduation criteria
+  </Step>
+  
+  <Step title="Metadata Update">
+    Update skill frontmatter to mark as graduated
+  </Step>
+  
+  <Step title="Move to Permanent">
+    Move from `~/.claude/skills/auto/` to `~/.claude/skills/`
+  </Step>
+  
+  <Step title="Update Symlinks">
+    Update cross-agent symlinks to new location
+  </Step>
+  
+  <Step title="Lock File Update">
+    Re-lock skill with new content hash
+  </Step>
+</Steps>
+
+## Examples
+
+### Detect Graduation Candidates
+
+```bash
+auto-skill graduate detect
+```
+
+<CodeGroup>
+```bash Output
+Graduation: detect
+
+No graduation candidates yet.
+Criteria: confidence >= 85%, usage >= 5, success rate >= 80%
+```
+</CodeGroup>
+
+<Info>
+  Skills need to be used multiple times before they're eligible for graduation. Keep using Auto-Skill, and candidates will appear automatically.
+</Info>
+
+### Detect with Results
+
+<CodeGroup>
+```bash Example Output
+Graduation Candidates (3)
+
+  debug-api-errors
+     Confidence: 88% | Uses: 12 | Success: 92%
+     Ready for promotion
+
+  tdd-workflow
+     Confidence: 85% | Uses: 8 | Success: 87%
+     Ready for promotion
+
+  react-testing-utils
+     Confidence: 86% | Uses: 6 | Success: 83%
+     Ready for promotion
+```
+</CodeGroup>
+
+### Promote Skills
+
+```bash
+auto-skill graduate promote
+```
+
+Promotes all eligible skills (up to `--max` limit) to permanent status.
+
+### Limit Promotions
+
+```bash
+auto-skill graduate promote --max 2
+```
+
+Promote at most 2 skills per run.
+
+### JSON Output
+
+```bash
+auto-skill graduate detect --json
+```
+
+<CodeGroup>
+```json No Candidates
+{
+  "action": "detect",
+  "candidates": []
+}
+```
+
+```json With Candidates
+{
+  "action": "detect",
+  "candidates": [
+    {
+      "name": "debug-api-errors",
+      "confidence": 0.88,
+      "totalUses": 12,
+      "successRate": 0.92,
+      "readyForGraduation": true,
+      "reason": "High confidence and proven effectiveness"
+    },
+    {
+      "name": "tdd-workflow",
+      "confidence": 0.85,
+      "totalUses": 8,
+      "successRate": 0.87,
+      "readyForGraduation": true,
+      "reason": "Meets all graduation criteria"
+    },
+    {
+      "name": "react-testing-utils",
+      "confidence": 0.86,
+      "totalUses": 6,
+      "successRate": 0.83,
+      "readyForGraduation": true,
+      "reason": "Consistently successful pattern"
+    }
+  ]
+}
+```
+</CodeGroup>
+
+## Skill Lifecycle
+
+```mermaid
+graph LR
+    A[External Skill] -->|Install| B[50% Confidence]
+    B -->|Use 3+ times| C[Local Pattern]
+    C -->|75% Confidence| D[Auto-Generated]
+    D -->|Use 5+ times<br/>80%+ success| E[Graduation]
+    E -->|85%+ Confidence| F[Permanent Skill]
+```
+
+## Benefits of Graduation
+
+<CardGroup cols={2}>
+  <Card title="Higher Trust" icon="shield-check">
+    Graduated skills have proven reliability in your workflow
+  </Card>
+  
+  <Card title="Better Recommendations" icon="star">
+    Higher confidence leads to more prominent suggestions
+  </Card>
+  
+  <Card title="Permanent Status" icon="bookmark">
+    Won't be auto-deleted during cleanup operations
+  </Card>
+  
+  <Card title="Share with Team" icon="users">
+    Graduated skills are good candidates for team sharing
+  </Card>
+</CardGroup>
+
+## Hybrid Graduation
+
+When a local pattern matches a community skill from Skills.sh, Auto-Skill suggests **hybrid graduation**:
+
+```bash
+auto-skill graduate detect
+```
+
+<CodeGroup>
+```bash Hybrid Recommendation
+Graduation Candidates (1)
+
+  your-local-pattern
+     Type: hybrid
+     Confidence: 92%
+     Matches: "React Test Patterns" (skills.sh)
+     Recommendation: Replace local pattern with community skill
+     Reason: Community skill is more comprehensive and maintained
+```
+</CodeGroup>
+
+**Hybrid graduation** means:
+1. Your local pattern is working well (75%+ confidence)
+2. A similar, better-maintained community skill exists
+3. Auto-Skill recommends adopting the community skill instead
+
+## Auto-Graduation
+
+If enabled in config, Auto-Skill will automatically graduate eligible skills:
+
+```yaml ~/.claude/auto-skill.local.md
+---
+hybrid:
+  auto_graduate: true  # Enable auto-graduation
+---
+```
+
+With auto-graduation:
+- Skills meeting criteria are promoted automatically
+- No manual `graduate promote` needed
+- User confirmation still required for hybrid graduation
+
+<Warning>
+  Auto-graduation is convenient but reduces control. Disable if you want to manually review all promotions.
+</Warning>
+
+## Check Graduation Status
+
+To see which skills are graduated:
+
+```bash
+# View telemetry to see confidence scores
+auto-skill telemetry report
+
+# Check skill metadata
+cat ~/.claude/skills/your-skill/SKILL.md
+```
+
+Graduated skills have `graduated: true` in their frontmatter.
+
+## Troubleshooting
+
+<AccordionGroup>
+  <Accordion title="No graduation candidates found">
+    Skills need more usage before graduation. Criteria:
+    - At least 5 successful uses
+    - At least 80% success rate
+    - At least 85% confidence
+    
+    Keep using the skills, and they'll eventually qualify.
+  </Accordion>
+  
+  <Accordion title="Skill has high usage but low confidence">
+    Low confidence despite high usage could mean:
+    - Low success rate (below 80%)
+    - The skill is too generic or broad
+    - Recent failures lowered the score
+    
+    Check telemetry:
+    ```bash
+    auto-skill telemetry report --skill your-skill
+    ```
+  </Accordion>
+  
+  <Accordion title="Want to force-graduate a skill">
+    You can manually edit the skill's frontmatter:
+    
+    ```yaml
+    ---
+    name: your-skill
+    graduated: true
+    confidence: 0.85
+    ---
+    ```
+    
+    Then move it to `~/.claude/skills/` and update symlinks.
+  </Accordion>
+</AccordionGroup>
+
+## Related Commands
+
+<CardGroup cols={2}>
+  <Card title="View Telemetry" icon="chart-line" href="/cli/telemetry">
+    Check skill usage and success rates
+  </Card>
+  
+  <Card title="Discover Patterns" icon="magnifying-glass" href="/cli/discover">
+    Find new patterns to eventually graduate
+  </Card>
+</CardGroup>

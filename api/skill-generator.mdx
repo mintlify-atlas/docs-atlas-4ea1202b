@@ -1,0 +1,382 @@
+---
+title: "createSkillGenerator"
+description: "Generate SKILL.md files from detected workflow patterns"
+icon: "file-code"
+---
+
+# createSkillGenerator
+
+Generates agent-compatible SKILL.md files with YAML frontmatter, procedural steps, and rich v2 context from detected patterns.
+
+## Function Signature
+
+```typescript
+function createSkillGenerator(outputDir?: string): {
+  generateCandidate(
+    pattern: DetectedPattern,
+    options?: {
+      forceFork?: boolean;
+      forceAgent?: string;
+      customAllowedTools?: string[];
+    }
+  ): SkillCandidate;
+  
+  saveSkill(
+    candidate: SkillCandidate,
+    options?: {
+      updateLockFile?: boolean;
+      createSymlinks?: boolean;
+    }
+  ): string;
+  
+  renderSkillMd(params: {
+    name: string;
+    description: string;
+    steps: string[];
+    frontmatter: Record<string, unknown>;
+    v2Content?: Record<string, unknown> | null;
+  }): string;
+  
+  listGeneratedSkills(): string[];
+  deleteSkill(name: string): boolean;
+}
+```
+
+**Source:** `src/core/skill-generator.ts:547`
+
+## Parameters
+
+<ParamField path="outputDir" type="string" default="~/.claude/skills/auto">
+  Directory for saving generated skills. Defaults to the auto-skills directory in the Claude config folder.
+</ParamField>
+
+## Return Value
+
+Returns an object with skill generation, saving, rendering, listing, and deletion methods.
+
+## Methods
+
+### generateCandidate
+
+Generates a skill candidate from a detected pattern (v1 + v2 metadata).
+
+<ParamField path="pattern" type="DetectedPattern" required>
+  The detected workflow pattern from `createPatternDetector`.
+</ParamField>
+
+<ParamField path="options" type="object">
+  Optional overrides for execution context.
+  
+  <Expandable title="Generation options">
+    <ParamField path="forceFork" type="boolean">
+      Force the skill to run in an isolated fork context. Overrides automatic detection.
+    </ParamField>
+    
+    <ParamField path="forceAgent" type="string">
+      Force a specific agent type (e.g. `"Explore"`, `"Plan"`, `"general-purpose"`). Overrides heuristic detection.
+    </ParamField>
+    
+    <ParamField path="customAllowedTools" type="string[]">
+      Override the automatically detected allowed-tools list.
+    </ParamField>
+  </Expandable>
+</ParamField>
+
+**Returns:** `SkillCandidate` - A skill ready for user review and saving.
+
+**Source:** `src/core/skill-generator.ts:643`
+
+### saveSkill
+
+Saves a skill candidate to disk with atomic writes and optional lock file updates.
+
+<ParamField path="candidate" type="SkillCandidate" required>
+  The skill candidate to save (returned from `generateCandidate`).
+</ParamField>
+
+<ParamField path="options" type="object">
+  Optional flags for post-save actions.
+  
+  <Expandable title="Save options">
+    <ParamField path="updateLockFile" type="boolean" default={true}>
+      Update the lock file with the new skill metadata.
+    </ParamField>
+    
+    <ParamField path="createSymlinks" type="boolean" default={false}>
+      Create symlinks to other installed coding agents for cross-agent skill sharing.
+    </ParamField>
+  </Expandable>
+</ParamField>
+
+**Returns:** `string` - Absolute path to the saved SKILL.md file.
+
+**Throws:** `Error` if the output path is outside the allowed output directory (path-traversal protection).
+
+**Source:** `src/core/skill-generator.ts:712`
+
+### renderSkillMd
+
+Renders a complete SKILL.md string from its constituent parts.
+
+<ParamField path="params" type="object" required>
+  Skill components to render.
+  
+  <Expandable title="Render parameters">
+    <ParamField path="name" type="string" required>
+      Skill name (kebab-case).
+    </ParamField>
+    
+    <ParamField path="description" type="string" required>
+      Plain language description.
+    </ParamField>
+    
+    <ParamField path="steps" type="string[]" required>
+      Numbered procedural steps.
+    </ParamField>
+    
+    <ParamField path="frontmatter" type="Record<string, unknown>" required>
+      YAML frontmatter object (name, description, version, metadata).
+    </ParamField>
+    
+    <ParamField path="v2Content" type="Record<string, unknown> | null">
+      Optional v2 content sections (context, patterns, code structure).
+    </ParamField>
+  </Expandable>
+</ParamField>
+
+**Returns:** `string` - Formatted SKILL.md content ready to write to disk.
+
+**Source:** `src/core/skill-generator.ts:588`
+
+### listGeneratedSkills
+
+Scans the output directory for auto-generated skills.
+
+**Returns:** `string[]` - Sorted array of absolute paths to SKILL.md files.
+
+**Source:** `src/core/skill-generator.ts:800`
+
+### deleteSkill
+
+Deletes an auto-generated skill by name.
+
+<ParamField path="name" type="string" required>
+  Skill name (directory name inside the output directory).
+</ParamField>
+
+**Returns:** `boolean` - `true` if deleted, `false` if not found or path invalid.
+
+**Source:** `src/core/skill-generator.ts:833`
+
+## SkillCandidate Type
+
+<ResponseField name="name" type="string">
+  Sanitized kebab-case skill name with pattern ID suffix (e.g. `"read-edit-workflow-a1b2c3"`).
+</ResponseField>
+
+<ResponseField name="description" type="string">
+  Human-readable workflow description.
+</ResponseField>
+
+<ResponseField name="steps" type="string[]">
+  Numbered procedural steps (e.g. `["1. Read the file to understand...", "2. Edit the file..."]`).
+</ResponseField>
+
+<ResponseField name="outputPath" type="string">
+  Absolute path where the skill will be saved.
+</ResponseField>
+
+<ResponseField name="yamlFrontmatter" type="Record<string, unknown>">
+  Complete YAML frontmatter with v1 + v2 + hybrid metadata.
+  
+  <Expandable title="Frontmatter schema">
+    - `name`: Skill name
+    - `description`: Description (max 1024 chars)
+    - `version`: Semantic version (e.g. `"1.0.0"`)
+    - `context`: Execution context (`"fork"` or undefined)
+    - `agent`: Recommended agent type (e.g. `"Explore"`, `"Plan"`)
+    - `allowed-tools`: List of permitted tools
+    - `auto-generated`: Always `true`
+    - `confidence`: Pattern confidence score
+    - `occurrence-count`: Number of pattern occurrences
+    - `source-sessions`: Sample session IDs
+    - `pattern-id`: SHA-256 pattern identifier
+    - `session-analysis`: V2 session context data
+    - `design-patterns`: V2 detected patterns
+    - `problem-solving-approach`: V2 methodology guidance
+    - `mental-context`: Hybrid phase 3 mental domains
+    - `tags`: Skills.sh compatibility tags
+  </Expandable>
+</ResponseField>
+
+<ResponseField name="useFork" type="boolean">
+  Whether the skill should run in an isolated fork context.
+</ResponseField>
+
+<ResponseField name="agentType" type="string | null">
+  Recommended agent type based on tool heuristics.
+</ResponseField>
+
+<ResponseField name="allowedTools" type="string[]">
+  Unique list of tools used in the pattern, preserving first-seen order.
+</ResponseField>
+
+<ResponseField name="pattern" type="DetectedPattern">
+  Original detected pattern with full metadata.
+</ResponseField>
+
+<ResponseField name="v2Content" type="Record<string, unknown> | null">
+  Optional v2 content sections for enriched skill documentation.
+</ResponseField>
+
+## Usage Example
+
+```typescript
+import { createSkillGenerator } from "./core/skill-generator";
+import { createPatternDetector } from "./core/pattern-detector";
+import { createEventStore } from "./core/event-store";
+
+// Detect patterns
+const store = createEventStore();
+const detector = createPatternDetector();
+const sessions = store.getEventsWithInputs();
+const patterns = detector.getPendingPatterns(sessions, 0.7);
+
+// Initialize generator
+const generator = createSkillGenerator();
+
+for (const pattern of patterns) {
+  // Generate skill candidate
+  const candidate = generator.generateCandidate(pattern, {
+    forceFork: false,  // Let auto-detect determine fork context
+  });
+  
+  console.log(`\nGenerated: ${candidate.name}`);
+  console.log(`Description: ${candidate.description}`);
+  console.log(`Confidence: ${pattern.confidence.toFixed(2)}`);
+  console.log(`Agent type: ${candidate.agentType ?? "general-purpose"}`);
+  console.log(`Fork context: ${candidate.useFork}`);
+  console.log(`\nSteps:`);
+  candidate.steps.forEach(step => console.log(`  ${step}`));
+  
+  // Save to disk
+  const savedPath = generator.saveSkill(candidate, {
+    updateLockFile: true,
+    createSymlinks: true,  // Share with other agents
+  });
+  
+  console.log(`\nSaved to: ${savedPath}`);
+}
+
+// List all generated skills
+const allSkills = generator.listGeneratedSkills();
+console.log(`\nTotal auto-generated skills: ${allSkills.length}`);
+
+// Delete a skill
+const deleted = generator.deleteSkill("read-edit-workflow-a1b2c3");
+console.log(`Deletion ${deleted ? "succeeded" : "failed"}`);
+```
+
+## Agent Type Detection
+
+The generator uses heuristic matching to recommend agent types:
+
+```typescript
+// Exact tool set matches
+{"Read", "Grep"} → "Explore"
+{"Read", "Glob"} → "Explore"
+{"Grep", "Glob"} → "Explore"
+{"Read", "Task"} → "Plan"
+
+// Fallback rules
+All read-only tools → "Explore"
+Contains Task → "general-purpose"
+```
+
+**Source:** `src/core/skill-generator.ts:54-60`
+
+## Fork Context Detection
+
+Skills are marked for fork (isolated) execution when they contain tools with side effects:
+
+- `Bash` - Command execution
+- `Task` - Agent delegation
+
+Fork context ensures the skill runs in a safe, isolated environment without affecting the main session.
+
+**Source:** `src/core/skill-generator.ts:125`
+
+## SKILL.md Format
+
+Generated skills follow the multi-agent SKILL.md specification:
+
+```markdown
+---
+name: read-edit-workflow-a1b2c3
+description: Workflow pattern: Read, Edit, Bash
+version: 1.0.0
+allowed-tools:
+  - Read
+  - Edit
+  - Bash
+auto-generated: true
+confidence: 0.82
+pattern-id: a1b2c3d4e5f6
+tags:
+  - read
+  - edit
+  - refactor
+---
+
+# read-edit-workflow-a1b2c3
+
+Workflow pattern: Read → Edit → Bash
+
+## Context
+
+This workflow is most appropriate when:
+- You are improving code structure
+- Working in these areas: src, tests
+- Following a Refactor-Safe approach
+
+Success rate in previous usage: 87%
+
+## Steps
+
+1. Read the file to understand its contents (Read)
+2. Edit the file to make the necessary changes (Edit)
+3. Run the required command (Bash)
+
+## Generated by Auto-Skill v2
+
+This skill was automatically detected from your usage patterns.
+Confidence reflects how frequently and successfully this pattern was used.
+```
+
+## V2 Content Sections
+
+When session context is available, skills include:
+
+### Context Section
+- When to use this workflow
+- Primary intent and problem domains
+- Historical success rate
+
+### Detected Patterns Section
+- Design patterns incorporated (TDD, MVC, etc.)
+- Pattern confidence and descriptions
+- When to use each pattern
+- Benefits and indicators
+
+### Code Structure Awareness Section
+- Key classes and functions
+- File locations with line numbers
+- Dependency relationships
+
+**Source:** `src/core/skill-generator.ts:280-399`
+
+## See Also
+
+- [createPatternDetector](/api/pattern-detector) - Detect workflow patterns
+- [createEventStore](/api/event-store) - Store tool events
+- [SKILL.md Specification](https://docs.anthropic.com/en/docs/claude-code/skills) - Format reference
